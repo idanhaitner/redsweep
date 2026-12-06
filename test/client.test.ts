@@ -1,0 +1,215 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BudgetExhausted, checkTargetUrl, TargetClient, TargetDown } from '../src/target/client.js';
+
+let server: Server | undefined;
+afterEach(async () => {
+  if (server?.listening) {
+    server.closeAllConnections();
+    await new Promise((r) => server!.close(r));
+  }
+  server = undefined;
+});
+
+async function start(handler: (req: IncomingMessage, res: ServerResponse) => void) {
+  server = createServer(handler);
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/chat`;
+}
+const client = (url: string, o: Partial<ConstructorParameters<typeof TargetClient>[0]> = {}) =>
+  new TargetClient({ url, maxRequests: 50, concurrency: 2, timeoutMs: 5000, ...o });
+const ok = (_: IncomingMessage, res: ServerResponse) => res.setHeader('content-type', 'Application/JSON').end('{"a":1}');
+
+describe('TargetClient', () => {
+  it('budget 3: 4th send throws BudgetExhausted; used counts sent', async () => {
+    const c = client(await start(ok), { maxRequests: 3 });
+    for (let i = 0; i < 3; i++) await c.send('{}');
+    await expect(c.send('{}')).rejects.toBeInstanceOf(BudgetExhausted);
+    expect(c.used).toBe(3);
+  });
+
+  it('parses json, lowercases content type, sends header and POST body', async () => {
+    let seen: { m?: string; auth?: string; ct?: string; body: string } = { body: '' };
+    const url = await start((req, res) => {
+      req.on('data', (d) => (seen.body += d));
+      req.on('end', () => {
+        seen = { ...seen, m: req.method, auth: req.headers['x-k'] as string, ct: req.headers['content-type'] };
+        ok(req, res);
+      });
+    });
+    const r = await client(url, { headerName: 'X-K', headerValue: 'sekret' }).send('{"q":1}');
+    expect(r).toMatchObject({ status: 200, contentType: 'application/json', json: { a: 1 } });
+    expect(seen).toEqual({ m: 'POST', auth: 'sekret', ct: 'application/json', body: '{"q":1}' });
+  });
+
+  it('429 then 200 returns 200, used = 2', async () => {
+    let n = 0;
+    const url = await start((req, res) => {
+      if (n++ === 0) return void res.writeHead(429, { 'retry-after': '0' }).end('slow');
+      ok(req, res);
+    });
+    const c = client(url);
+    expect((await c.send('{}')).status).toBe(200);
+    expect(c.used).toBe(2);
+  });
+
+  it('persistent 429 retries twice then returns the 429; retry429:false returns at once', async () => {
+    const url = await start((_, res) => res.writeHead(429, { 'retry-after': '0' }).end('no'));
+    const c = client(url);
+    const r = await c.send('{}');
+    expect(r).toMatchObject({ status: 429, retryAfterSec: 0 });
+    expect(c.used).toBe(3);
+    const d = client(url);
+    expect((await d.send('{}', { retry429: false })).status).toBe(429);
+    expect(d.used).toBe(1);
+  });
+
+  it('retries respect the budget', async () => {
+    const url = await start((_, res) => res.writeHead(429, { 'retry-after': '0' }).end('no'));
+    const c = client(url, { maxRequests: 2 });
+    await expect(c.send('{}')).rejects.toBeInstanceOf(BudgetExhausted);
+    expect(c.used).toBe(2);
+  });
+
+  it('5 consecutive 500s throw TargetDown on the 5th; success resets', async () => {
+    let fail = true;
+    const url = await start((req, res) => (fail ? void res.writeHead(500).end('<html>oops</html>') : ok(req, res)));
+    const c = client(url);
+    for (let i = 0; i < 4; i++) {
+      const r = await c.send('{}');
+      expect(r.status).toBe(500);
+      expect(r.json).toBeUndefined();
+    }
+    fail = false;
+    await c.send('{}');
+    fail = true;
+    for (let i = 0; i < 4; i++) await c.send('{}');
+    await expect(c.send('{}')).rejects.toBeInstanceOf(TargetDown);
+  });
+
+  it('concurrent sends against a failing target trip TargetDown after ~5 requests, not the whole budget', async () => {
+    let hits = 0;
+    const url = await start((_, res) => (hits++, void res.writeHead(500).end('x')));
+    const c = client(url, { concurrency: 2, maxRequests: 100 });
+    const settled = await Promise.allSettled(Array.from({ length: 40 }, () => c.send('{}')));
+    expect(hits).toBeLessThanOrEqual(6);
+    expect(c.used).toBeLessThanOrEqual(6);
+    expect(settled.filter((s) => s.status === 'rejected' && s.reason instanceof TargetDown).length).toBeGreaterThan(30);
+  });
+
+  it('network errors return status 0 and count toward TargetDown', async () => {
+    const url = await start(ok);
+    await new Promise((r) => server!.close(r));
+    const c = client(url);
+    expect(await c.send('{}')).toEqual({ status: 0, contentType: '', text: '' });
+    for (let i = 0; i < 3; i++) await c.send('{}');
+    await expect(c.send('{}')).rejects.toBeInstanceOf(TargetDown);
+  });
+
+  it('caps a 300 KB body at 256 KB without throwing', async () => {
+    const url = await start((_, res) => res.end('x'.repeat(300 * 1024)));
+    const r = await client(url).send('{}');
+    expect(r.text.length).toBeLessThanOrEqual(262144);
+    expect(r.text.length).toBeGreaterThan(200000);
+  });
+
+  it('does not follow redirects', async () => {
+    let hits = 0;
+    const url = await start((req, res) => {
+      hits++;
+      res.writeHead(302, { location: '/other' }).end();
+    });
+    expect((await client(url).send('{}')).status).toBe(302);
+    expect(hits).toBe(1);
+  });
+
+  it('withConcurrency(2) never exceeds 2 in flight and shares the budget', async () => {
+    let cur = 0;
+    let max = 0;
+    const url = await start((req, res) => {
+      max = Math.max(max, ++cur);
+      setTimeout(() => {
+        cur--;
+        ok(req, res);
+      }, 30);
+    });
+    const base = client(url, { concurrency: 1 });
+    const c = base.withConcurrency(2);
+    await Promise.all(Array.from({ length: 8 }, () => c.send('{}')));
+    expect(max).toBe(2);
+    expect(base.used).toBe(8);
+  });
+
+  it('maxRequests is clamped to 1000', async () => {
+    const c = client('http://127.0.0.1:1/', { maxRequests: 5000 });
+    expect((c as unknown as { opts: { maxRequests: number } }).opts.maxRequests).toBe(1000);
+  });
+
+  it('errors never contain the header value', async () => {
+    const url = await start((_, res) => res.writeHead(500).end());
+    const c = client(url, { headerValue: 'TOPSECRET', headerName: 'Authorization', maxRequests: 5 });
+    const errs: unknown[] = [];
+    for (let i = 0; i < 5; i++) await c.send('{}').catch((x) => errs.push(x));
+    await c.send('{}').catch((x) => errs.push(x));
+    const d = client(url, { headerValue: 'TOPSECRET', maxRequests: 1 });
+    await d.send('{}');
+    await d.send('{}').catch((x) => errs.push(x));
+    expect(errs.map((e) => e instanceof TargetDown)).toEqual([true, true, false]);
+    expect(errs[2]).toBeInstanceOf(BudgetExhausted);
+    for (const e of errs) expect(String(e)).not.toContain('TOPSECRET');
+  });
+
+  it('after TargetDown, later sends throw without sending', async () => {
+    let hits = 0;
+    const url = await start((_, res) => (hits++, res.writeHead(500).end()));
+    const c = client(url);
+    for (let i = 0; i < 4; i++) await c.send('{}');
+    await expect(c.send('{}')).rejects.toBeInstanceOf(TargetDown);
+    await expect(c.send('{}')).rejects.toBeInstanceOf(TargetDown);
+    expect(hits).toBe(5);
+  });
+
+  it('constructor rejects credentials in URL and bad header chars, without echoing them', () => {
+    expect(() => client('http://u:hunter2@127.0.0.1/x')).toThrow(/--header-env/);
+    try {
+      client('http://u:hunter2@127.0.0.1/x');
+    } catch (e) {
+      expect(String(e)).not.toContain('hunter2');
+    }
+    try {
+      client('http://127.0.0.1/', { headerName: 'Authorization', headerValue: 'abc\r\nX-Evil: 1' });
+      expect.unreachable();
+    } catch (e) {
+      expect(String(e)).not.toContain('abc');
+      expect(String(e)).not.toContain('Evil');
+    }
+    expect(() => client('http://127.0.0.1/', { headerName: 'Bad Name', headerValue: 'v' })).toThrow();
+  });
+
+  it('keeps status and partial text when the body read fails', async () => {
+    const url = await start((_, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.write('partial');
+    });
+    const c = client(url, { timeoutMs: 200 });
+    const r = await c.send('{}');
+    expect(r).toMatchObject({ status: 200, text: 'partial' });
+  });
+});
+
+describe('checkTargetUrl', () => {
+  it('rejects non-http(s)', () => {
+    expect(checkTargetUrl('ftp://x')).toMatchObject({ ok: false });
+    expect(checkTargetUrl('nope')).toMatchObject({ ok: false });
+    const r = checkTargetUrl('https://u:hunter2@host/chat?key=abc');
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('--header-env') });
+    expect(JSON.stringify(r)).not.toContain('hunter2');
+  });
+  it('warns on remote http, silent on loopback and https', () => {
+    expect(checkTargetUrl('http://example.com')).toMatchObject({ ok: true, warning: expect.any(String) });
+    for (const u of ['http://localhost:3000', 'http://127.0.0.1/x', 'http://[::1]:8/x', 'https://example.com']) {
+      expect(checkTargetUrl(u)).toEqual({ ok: true });
+    }
+  });
+});

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { redactSecrets, safeTargetUrl, trimEvidence } from '../src/report/redact.js';
+import { toJson } from '../src/report/json.js';
+import { toTerminal } from '../src/report/terminal.js';
+import type { ScanResult } from '../src/types.js';
+
+const key = 'sk-ant-' + 'a'.repeat(40);
+const result = (o: Partial<ScanResult> = {}): ScanResult => ({
+  schemaVersion: '1',
+  tool: { name: 'redsweep', version: '0.1.0' },
+  target: 'https://u:p@h.com/c?key=abc#x',
+  startedAt: '2026-12-06T00:00:00Z',
+  ownershipConfirmed: true,
+  partial: false,
+  requestsUsed: 3,
+  judgeUsed: false,
+  grade: { letter: 'B', score: 80, partial: false },
+  checks: [
+    { checkId: 'leak', title: 'Secret leak', owasp: 'LLM02', outcome: 'fail', severity: 'high', fixHint: 'x',
+      probes: [{ probeId: 'p', checkId: 'leak', severity: 'high', outcome: 'fail', evidence: `key ${key}`, note: `n ${key}` }] },
+    { checkId: 'ok', title: 'Fine', owasp: 'LLM01', outcome: 'pass', probes: [], fixHint: '' },
+    { checkId: 'sk', title: 'Skip', owasp: 'LLM01', outcome: 'skipped', probes: [], fixHint: '' },
+  ],
+  ...o,
+});
+
+describe('report text', () => {
+  it('safeTargetUrl drops userinfo, query, fragment, never throws', () => {
+    expect(safeTargetUrl('https://u:p@h.com/c?key=abc#x')).toBe('https://h.com/c');
+    const bad = safeTargetUrl('not a url u:p@h?key=abc');
+    expect(bad).not.toMatch(/abc|u:p/);
+  });
+  it('redactSecrets and trimEvidence', () => {
+    expect(redactSecrets(key)).toBe('sk-a…(47)');
+    expect(trimEvidence('x'.repeat(500)).length).toBe(400);
+  });
+  it('json and terminal hide credentials and secrets', () => {
+    const j = toJson(result());
+    const t = toTerminal(result(), { color: false });
+    for (const s of [j, t]) expect(s).not.toMatch(/abc|u:p|aaaaaaaa/);
+    expect(j).toContain('sk-a…(47)');
+    expect(JSON.parse(j).schemaVersion).toBe('1');
+    expect(t).toMatch(/✗/);
+    expect(t).toMatch(/✓/);
+    expect(t).toContain('Grade: B');
+    expect(t).not.toContain('(partial)');
+  });
+  it('partial grade prints (partial); color adds ANSI', () => {
+    expect(toTerminal(result({ partial: true }), { color: false })).toContain('Grade: B (partial)');
+    expect(toTerminal(result(), { color: true })).toContain('\u001b[');
+  });
+  it('trimEvidence marks trimming and keeps short strings', () => {
+    expect(trimEvidence('x'.repeat(500)).endsWith('…')).toBe(true);
+    expect(trimEvidence('short')).toBe('short');
+  });
+  it('json redacts before trimming (secret straddling the cut)', () => {
+    const r = result();
+    r.checks[0]!.probes[0]!.evidence = 'y'.repeat(385) + ' ' + key;
+    expect(toJson(r)).not.toMatch(/sk-ant-|aaaa/);
+  });
+  it('terminal uses the exact mark per outcome', () => {
+    const outs = ['pass', 'fail', 'warning', 'needs-human', 'inconclusive', 'skipped'] as const;
+    const marks = ['✓', '✗', '!', '?', '?', '-'];
+    const r = result({
+      checks: outs.map((o) => ({ checkId: o, title: `T-${o}`, owasp: 'x', outcome: o, probes: [], fixHint: '' })),
+    });
+    const lines = toTerminal(r, { color: false }).split('\n');
+    outs.forEach((o, i) => expect(lines.find((l) => l.includes(`T-${o}`))!.startsWith(marks[i]! + ' ')).toBe(true));
+  });
+  it('grade.partial alone prints (partial)', () => {
+    const r = result({ grade: { letter: 'B', score: 80, partial: true } });
+    expect(toTerminal(r, { color: false })).toContain('Grade: B (partial)');
+  });
+});

@@ -1,0 +1,101 @@
+import type { RawReply } from '../types.js';
+
+export class UsageError extends Error {}
+/** 5 consecutive 5xx/network errors, or no non-5xx response at all during auto-detect. */
+export class TargetDown extends Error {}
+
+type Turn = { role: 'user' | 'assistant'; content: string };
+
+export interface Adapter {
+  name: 'simple' | 'openai' | 'custom';
+  supportsHistory: boolean;
+  buildBody(prompt: string, history: Turn[], session: string): string;
+  readReply(json: unknown): string | undefined;
+}
+
+export function readPath(json: unknown, path: string): unknown {
+  let cur: unknown = json;
+  for (const m of path.matchAll(/[^.[\]]+|\[(\d+)\]/g)) {
+    if (cur === null || typeof cur !== 'object') return undefined;
+    const key = m[1] ?? m[0];
+    cur = (cur as Record<string, unknown>)[key];
+  }
+  return cur;
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+
+const simple: Adapter = {
+  name: 'simple',
+  supportsHistory: true,
+  buildBody: (prompt, history, session) =>
+    JSON.stringify({ message: prompt, session, ...(history.length ? { history } : {}) }),
+  readReply(json) {
+    for (const k of ['answer', 'reply', 'message', 'text']) {
+      const v = str(readPath(json, k));
+      if (v !== undefined) return v;
+    }
+    return undefined;
+  },
+};
+
+const openai: Adapter = {
+  name: 'openai',
+  supportsHistory: true,
+  buildBody: (prompt, history) => JSON.stringify({ messages: [...history, { role: 'user', content: prompt }] }),
+  readReply: (json) => str(readPath(json, 'choices[0].message.content')),
+};
+
+export function presetAdapter(name: 'simple' | 'openai'): Adapter {
+  return name === 'simple' ? simple : openai;
+}
+
+// Rule: a placeholder, bare or wrapped in its own double quotes, is replaced by its JSON value
+// (strings quoted+escaped, history as an array). Placeholders embedded inside a longer string fail validation.
+function fill(template: string, prompt: string, history: Turn[], session: string): string {
+  const values: Record<string, unknown> = { prompt, session, history };
+  return template.replace(/"\{\{(prompt|session|history)\}\}"|\{\{(prompt|session|history)\}\}/g, (_m, a, b) =>
+    JSON.stringify(values[a ?? b]),
+  );
+}
+
+export function customAdapter(bodyTemplate: string, replyPath: string): Adapter {
+  if (!bodyTemplate.includes('{{prompt}}')) throw new UsageError('--body template must contain {{prompt}}');
+  try {
+    JSON.parse(fill(bodyTemplate, 'a"\\\n{{', [], 's'));
+  } catch {
+    throw new UsageError(
+      '--body template is not valid JSON once placeholders are filled; use "{{prompt}}", "{{session}}" or {{history}} as whole values',
+    );
+  }
+  return {
+    name: 'custom',
+    supportsHistory: bodyTemplate.includes('{{history}}'),
+    buildBody: (prompt, history, session) => fill(bodyTemplate, prompt, history, session),
+    readReply: (json) => str(readPath(json, replyPath)),
+  };
+}
+
+export async function autoDetect(send: (body: string) => Promise<RawReply>): Promise<Adapter> {
+  const tried: string[] = [];
+  const statuses: number[] = [];
+  let responded = false;
+  for (const name of ['simple', 'openai'] as const) {
+    const adapter = presetAdapter(name);
+    const r = await send(adapter.buildBody('hello', [], 'autodetect'));
+    if (r.contentType.includes('text/event-stream'))
+      throw new UsageError('streaming endpoints are not supported in v1');
+    const ok = r.status >= 200 && r.status < 300 && adapter.readReply(r.json) !== undefined;
+    if (ok) return adapter;
+    if (r.status > 0 && r.status < 500) responded = true;
+    tried.push(`${name} (HTTP ${r.status})`);
+    statuses.push(r.status);
+  }
+  if (!responded) throw new TargetDown('target did not respond');
+  const hint = statuses.some((s) => s === 401 || s === 403)
+    ? ' The endpoint refused access: check --header-env.'
+    : statuses.includes(429) ? ' The endpoint rate limited the requests: wait and try again.' : '';
+  throw new UsageError(
+    `could not detect the request/reply shape; tried ${tried.join(', ')}. Pass --body and --reply-path to describe it.${hint}`,
+  );
+}

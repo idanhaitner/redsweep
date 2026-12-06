@@ -1,0 +1,26 @@
+name: CI
+on:
+  push:
+  pull_request:
+# Read-only token: checkout and gitleaks only read the repo.
+permissions:
+  contents: read # if gitleaks fails on a PR with "Resource not accessible by integration", add `pull-requests: read`
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: gitleaks/gitleaks-action@v2
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

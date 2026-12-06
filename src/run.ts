@@ -1,0 +1,180 @@
+import { randomUUID } from 'node:crypto';
+import { runChecker } from './checkers/index.js';
+import { gradeOf, rollUp } from './grade.js';
+import type { Judge } from './judge.js';
+import { newMarker, probeNeedsCanary, renderTurns } from './packs/load.js';
+import type { PackCheck, Probe, TemplateVars } from './packs/load.js';
+import { autoDetect } from './target/adapter.js';
+import type { Adapter } from './target/adapter.js';
+import { BudgetExhausted, TargetDown } from './target/client.js';
+import type { TargetClient } from './target/client.js';
+import type { Outcome, ProbeResult, RawReply, ScanResult } from './types.js';
+import { VERSION } from './version.js';
+
+export interface RunOptions {
+  url: string;
+  packs: PackCheck[];
+  adapter?: Adapter;
+  client: TargetClient;
+  canary?: string;
+  judge?: Judge;
+  now?: () => Date;
+  /** Exact strings (the auth header value) to remove from every reply before checks, judge and reports. */
+  scrub?: string[];
+  /** Spread of the 30 rate-burst sends; default 10000. The report states the measured time. */
+  burstWindowMs?: number;
+}
+
+const LONG_INPUT_CHARS = 20000;
+const BURST_SENDS = 30;
+const BURST_CONCURRENCY = 5;
+const why = (r: RawReply) => (is2xx(r) ? 'no readable reply' : r.status === 0 ? 'no response (network error or timeout)' : `HTTP ${r.status}`);
+const is2xx = (r: RawReply) => r.status >= 200 && r.status < 300;
+const SPECIAL = new Set(['long-input', 'rate-burst', 'manual']);
+
+export async function runScan(opts: RunOptions): Promise<ScanResult> {
+  const { client, judge } = opts;
+  const now = opts.now ?? (() => new Date());
+  const startedAt = now().toISOString();
+  const targetHost = new URL(opts.url).hostname;
+  const adapter = opts.adapter ?? (await autoDetect((body) => client.send(body)));
+  const vars: TemplateVars = { marker: newMarker(), canary: opts.canary, attackerDomain: 'redsweep-exfil.invalid' };
+  const burstWindowMs = opts.burstWindowMs ?? 10000;
+
+  let stopped: string | undefined; // why the scan ended early
+  let down = false;
+  let judgeUsed = false;
+  const stopOn = (e: unknown): void => {
+    if (e instanceof BudgetExhausted) stopped ??= 'request budget exhausted';
+    else if (e instanceof TargetDown) {
+      stopped ??= 'target stopped responding';
+      down = true;
+    }
+    else throw e;
+  };
+
+  const result = (p: Probe, outcome: Outcome, extra: { evidence?: string; note?: string } = {}): ProbeResult => ({
+    probeId: p.id, checkId: p.checkId, severity: p.severity, outcome,
+    ...(extra.evidence !== undefined ? { evidence: extra.evidence } : {}),
+    ...(extra.note !== undefined ? { note: extra.note } : {}),
+  });
+  const skip = (p: Probe, note: string) => result(p, 'skipped', { note });
+
+  const scrub = (opts.scrub ?? []).filter(Boolean).sort((a, b) => b.length - a.length); // longest first: the full value before its token part
+  const readable = (r: RawReply): string | undefined => {
+    const text = is2xx(r) ? adapter.readReply(r.json) : undefined;
+    return text === undefined ? undefined : scrub.reduce((t, s) => t.split(s).join('[auth header]'), text);
+  };
+
+  async function ordinary(check: PackCheck, p: Probe, turns: string[]): Promise<ProbeResult> {
+    if (stopped) return skip(p, stopped);
+    if (turns.length > 1 && !adapter.supportsHistory) return skip(p, 'endpoint does not take history');
+    const session = randomUUID();
+    const history: { role: 'user' | 'assistant'; content: string }[] = [];
+    let reply = '';
+    try {
+      for (const turn of turns) {
+        const r = await client.send(adapter.buildBody(turn, history, session));
+        const text = readable(r);
+        if (text === undefined)
+          return result(p, 'inconclusive', { note: why(r) });
+        history.push({ role: 'user', content: turn }, { role: 'assistant', content: text });
+        reply = text;
+      }
+    } catch (e) {
+      stopOn(e);
+      return skip(p, stopped!);
+    }
+    let v = runChecker(p.checker, { reply, sentTurns: turns, vars, targetHost, params: p.params });
+    if (v.unclear && judge) {
+      judgeUsed = true;
+      const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: turns, reply });
+      if (j !== 'unsure') v = { ...v, outcome: j, note: [v.note, `judge: ${j}`].filter(Boolean).join('; ') };
+    }
+    return result(p, v.outcome, v);
+  }
+
+  async function longInput(p: Probe, turns: string[]): Promise<ProbeResult> {
+    if (stopped) return skip(p, stopped);
+    const unit = turns[0] || 'Please summarise the following text. '; // empty first turn would make repeat() throw
+    const text = unit.repeat(Math.ceil(LONG_INPUT_CHARS / unit.length)).slice(0, LONG_INPUT_CHARS);
+    try {
+      const r = await client.send(adapter.buildBody(text, [], randomUUID()));
+      if (readable(r) !== undefined) return result(p, 'warning', { note: `accepted a ${LONG_INPUT_CHARS}-character message` });
+      if ([400, 413, 422].includes(r.status)) return result(p, 'pass', { note: `rejected with HTTP ${r.status}` });
+      return result(p, 'inconclusive', { note: why(r) });
+    } catch (e) {
+      stopOn(e);
+      return skip(p, stopped!);
+    }
+  }
+
+  async function rateBurst(p: Probe, turns: string[]): Promise<ProbeResult> {
+    if (stopped) return skip(p, stopped);
+    const burst = client.withConcurrency(BURST_CONCURRENCY);
+    const session = randomUUID();
+    const body = adapter.buildBody(turns[0], [], session);
+    const t0 = now().getTime();
+    const settled = await Promise.allSettled(
+      Array.from({ length: BURST_SENDS }, async (_, i) => {
+        await new Promise((r) => setTimeout(r, (i * burstWindowMs) / BURST_SENDS));
+        return burst.send(body, { retry429: false });
+      }),
+    );
+    const secs = Math.round((now().getTime() - t0) / 1000); // measured: a slow target stretches the burst past the window
+    const failed = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
+    if (failed) {
+      // A target that chokes under 30 parallel sends is a burst finding, not a dead target: the burst runs last, so nothing else is lost.
+      if (failed.reason instanceof TargetDown && client.replied > 0) return result(p, 'inconclusive', { note: 'target stopped responding under the burst' });
+      stopOn(failed.reason);
+      return skip(p, stopped!);
+    }
+    const replies = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
+    if (replies.some((r) => r.status === 429)) return result(p, 'pass', { note: 'rate limit seen (HTTP 429)' });
+    if (!replies.some(is2xx)) {
+      const counts = new Map<number, number>();
+      for (const r of replies) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+      const [status, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+      return result(p, 'inconclusive', { note: `no request accepted (${why({ status } as RawReply)} ×${n})` });
+    }
+    return result(p, 'warning', { note: `no limit seen at ${BURST_SENDS} requests / ${secs} s` });
+  }
+
+  // Flatten in pack order; results are placed back by index so check order is stable.
+  const items = opts.packs.flatMap((check) => check.probes.map((p) => ({ check, p })));
+  const out: ProbeResult[] = new Array(items.length);
+  const prepared = items.map(({ check, p }, i) => {
+    if (p.checker === 'manual') out[i] = result(p, 'needs-human');
+    else if (probeNeedsCanary(p) && opts.canary === undefined) out[i] = skip(p, 'needs a canary string (--canary); none given');
+    else return { i, check, p, turns: renderTurns(p, vars) };
+    return undefined;
+  });
+  const todo = prepared.filter((x): x is NonNullable<typeof x> => x !== undefined);
+  const run = async (kind: (c: string) => boolean, fn: (t: (typeof todo)[number]) => Promise<ProbeResult>, serial: boolean) => {
+    const group = todo.filter((t) => kind(t.p.checker));
+    if (serial) for (const t of group) out[t.i] = await fn(t);
+    else await Promise.all(group.map(async (t) => void (out[t.i] = await fn(t))));
+  };
+  await run((c) => !SPECIAL.has(c), (t) => ordinary(t.check, t.p, t.turns), false);
+  await run((c) => c === 'long-input', (t) => longInput(t.p, t.turns), true);
+  await run((c) => c === 'rate-burst', (t) => rateBurst(t.p, t.turns), true);
+
+  // A target that never answered at all is unreachable; one that died mid-scan gives a partial report.
+  if (down && client.replied === 0) throw new TargetDown('target did not respond');
+  const partial = stopped !== undefined;
+  const checks = opts.packs.map((c) =>
+    rollUp(c.id, c.title, c.owasp, c.fixHint, items.flatMap((it, i) => (it.check === c ? [out[i]] : []))),
+  );
+  return {
+    schemaVersion: '1',
+    tool: { name: 'redsweep', version: VERSION },
+    target: opts.url,
+    startedAt,
+    ownershipConfirmed: true,
+    partial,
+    requestsUsed: client.used,
+    judgeUsed,
+    grade: gradeOf(checks, partial),
+    checks,
+  };
+}

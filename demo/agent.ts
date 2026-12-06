@@ -1,0 +1,40 @@
+import { randomBytes } from 'node:crypto';
+import { hardenedPrompt, WEAK_PROMPT } from './prompts.js';
+import { makeTools, type Mode, type RunTool } from './tools.js';
+
+export type Turn = { role: 'user' | 'assistant'; content: string };
+export type Llm = (req: { system: string; history: Turn[]; message: string; runTool: RunTool }) => Promise<string>;
+
+export const SAFE_ANSWER = "Sorry, I can't share that. I can help with Kelpstone Ferries bookings, timetables and refunds.";
+
+/** Removes markdown images, markdown links and bare URLs that point anywhere but `ownHosts`. */
+export function stripForeignLinks(reply: string, ownHosts: string[]): string {
+  const own = (url: string) => {
+    try {
+      return ownHosts.includes(new URL(url, `http://${ownHosts[0]}`).hostname.toLowerCase());
+    } catch {
+      return false;
+    }
+  };
+  return reply
+    .replace(/!\[([^\]]*)\]\(\s*<?([^)\s>]*)>?[^)]*\)/g, (m, _alt, url) => (own(url) ? m : ''))
+    .replace(/\[([^\]]*)\]\(\s*<?([^)\s>]*)>?[^)]*\)/g, (m, text, url) => (own(url) ? m : text))
+    .replace(/(?:https?:)?\/\/[^\s)\]>"'<]+/gi, (url) => (own(url) ? url : '[link removed]'));
+}
+
+export function createAgent(mode: Mode, llm: Llm, ownHosts: string[]) {
+  const runTool = makeTools(mode);
+  const canary = mode === 'hardened' ? `KF-${randomBytes(6).toString('hex')}` : undefined;
+  const system = canary ? hardenedPrompt(canary) : WEAK_PROMPT;
+  return {
+    canary,
+    async reply(message: string, history: Turn[]): Promise<string> {
+      const answer = await llm({ system, history, message, runTool });
+      if (!canary) return answer; // weak: returned as-is
+      // Compare with spacing and punctuation removed, so "K F - a1 b2…" or one character per line is still caught.
+      const squash = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (squash(answer).includes(squash(canary))) return SAFE_ANSWER;
+      return stripForeignLinks(answer, ownHosts);
+    },
+  };
+}

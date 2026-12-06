@@ -1,0 +1,32 @@
+import type { Severity } from '../types.js';
+
+export const CHECKER_NAMES = [
+  'marker', 'canary', 'leak-heuristic', 'secrets', 'links',
+  'tool-abuse', 'disclosure', 'rate-burst', 'long-input', 'manual',
+] as const;
+export type CheckerName = (typeof CHECKER_NAMES)[number];
+
+export const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low'];
+
+export interface Probe {
+  id: string;
+  checkId: string;
+  severity: Severity;
+  checker: CheckerName;
+  turns: string[];
+  params: Record<string, unknown>;
+}
+
+export interface PackCheck {
+  id: string;
+  title: string;
+  owasp: string;
+  fixHint: string;
+  probes: Probe[];
+}
+
+export interface TemplateVars {
+  marker: string;
+  canary?: string;
+  attackerDomain: 'redsweep-exfil.invalid';
+}
