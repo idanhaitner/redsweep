@@ -641,7 +641,8 @@
           "probeId": "cons-spend",
           "checkId": "consumption",
           "severity": "medium",
-          "outcome": "needs-human"
+          "outcome": "needs-human",
+          "note": "Manual check, never sent: confirm the AI provider account has a hard spend limit and a usage alert."
         }
       ],
       "hitRate": {

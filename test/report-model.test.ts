@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildReportModel } from '../src/report/model.js';
 import type { CheckResult, Outcome, ScanResult, Severity } from '../src/types.js';
@@ -69,6 +70,28 @@ describe('report model', () => {
     expect(m.findings[0].title).toHaveLength(5000); // the finding itself keeps the full title
     const k = buildReportModel(res([chk('a', 'fail', 'high', { title: 'x'.repeat(60) + ' sk-ant-' + 'a'.repeat(40) })]));
     expect(k.summary.join(' ')).not.toMatch(/sk-ant-a/); // redacted before the 80-char trim
+  });
+  it('warning what describes what was observed, never the generic sentence', () => {
+    const weak = buildReportModel(JSON.parse(readFileSync(new URL('./fixtures/report-weak.json', import.meta.url), 'utf8')));
+    const rs03 = weak.findings.find((f) => f.displayId === 'RS-03')!;
+    expect(rs03.title).toBe('Unbounded consumption');
+    expect(rs03.what).toBe('No limit seen at 30 requests / 4 s.');
+    expect(rs03.what).not.toMatch(/need a human/i);
+  });
+  it('tested areas list manual (needs-human) items with their instruction', () => {
+    const weak = buildReportModel(JSON.parse(readFileSync(new URL('./fixtures/report-weak.json', import.meta.url), 'utf8')));
+    expect(weak.tested.find((t) => t.checkId === 'consumption')!.manual).toEqual(['Confirm the AI provider account has a hard spend limit and a usage alert.']);
+    expect(weak.tested.find((t) => t.checkId === 'prompt-leak')!.manual).toEqual([]);
+    const whole = buildReportModel(res([chk('m', 'needs-human', 'low', { probes: [{ probeId: 'p', checkId: 'm', severity: 'low', outcome: 'needs-human' }] })]));
+    expect(whole.tested[0].manual).toEqual(['Check this area by hand.']);
+  });
+  it('shortTitle is trimmed after redaction; title stays full', () => {
+    const long = 'T' + 'x'.repeat(4999);
+    const m = buildReportModel(res([chk('a', 'fail', 'high', { title: long }), chk('b', 'fail', 'low', { title: 'x'.repeat(190) + ' sk-ant-' + 'a'.repeat(40) })]));
+    expect(m.findings[0].shortTitle.length).toBeLessThanOrEqual(200);
+    expect(m.findings[0].title).toBe(long);
+    expect(m.findings[1].shortTitle).not.toMatch(/sk-ant-a/);
+    expect(buildReportModel(res([chk('c', 'fail')])).findings[0].shortTitle).toBe('T-c');
   });
 });
 

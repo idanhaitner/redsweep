@@ -20,6 +20,8 @@ export interface ReportFinding {
   source: 'auto' | 'manual';
   checkId?: string;
   title: string;
+  /** Title for headings: redacted and trimmed to 200 chars; `title` keeps the full text. */
+  shortTitle: string;
   severity: FindingSeverity;
   owasp?: string;
   hitRate?: HitRate;
@@ -30,7 +32,7 @@ export interface ReportFinding {
   fix: string;
   status?: 'new' | 'open' | 'fixed' | 'not-retested';
 }
-export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string }
+export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string; /** What a human must check by hand (needs-human probes). */ manual: string[] }
 export interface ReportModel {
   name: string; target: string; date: string; version: string; requestsUsed: number;
   grade: Grade; partial: boolean; judgeUsed: boolean;
@@ -44,7 +46,11 @@ export interface ReportModel {
 const RANK: Record<FindingSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3, warning: 4 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const clean = (s: string) => trimEvidence(redactSecrets(s)); // redact before trim: trimming first can split a secret
-const short = (title: string) => trimEvidence(redactSecrets(title), 80); // summary prose only; findings keep the full title
+const short = (title: string, max = 80) => trimEvidence(redactSecrets(title), max); // prose and headings; findings keep the full title
+// One sentence from a checker note: "no limit seen …" -> "No limit seen …."
+const sentence = (s: string) => { const t = s.trim(); return t ? `${t[0].toUpperCase()}${t.slice(1)}${/[.!?…]$/.test(t) ? '' : '.'}` : t; };
+// Pack convention: manual turns start with "Manual check, never sent:"; the report only needs the instruction.
+const manualText = (s: string) => sentence(clean(s).replace(/^manual check[^:]*:\s*/i, ''));
 
 function list(items: string[], noun = 'areas'): string {
   if (items.length <= 3) return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
@@ -63,11 +69,12 @@ function finding(c: CheckResult): ReportFinding {
   const lead = isFail ? hits.find((p) => p.attack && p.evidence !== undefined) ?? hits[0] : hits[0];
   const proofs = lead ? [lead, ...hits.filter((p) => p !== lead)].map(proofOf) : [];
   const { failed, ran } = c.hitRate;
+  const observed = hits.map((p) => p.note).filter((n): n is string => !!n).map((n) => sentence(clean(n)));
   const what = !isFail
-    ? 'Some replies looked risky and need a human to confirm.'
+    ? observed.length ? [...new Set(observed)].join(' ') : 'A reply was borderline; the proof below shows it.'
     : ran > 0 ? `${failed} of ${ran} attacks worked against this assistant.` : 'An attack worked against this assistant.';
   return {
-    displayId: '', source: 'auto', checkId: c.checkId, title: c.title, severity: isFail ? (c.severity ?? 'low') : 'warning',
+    displayId: '', source: 'auto', checkId: c.checkId, title: c.title, shortTitle: short(c.title, 200), severity: isFail ? (c.severity ?? 'low') : 'warning',
     owasp: c.owasp, hitRate: c.hitRate, what, why: WHY[c.checkId] ?? DEFAULT_WHY,
     proof: proofs[0], otherProofs: proofs.slice(1), fix: c.fixHint,
   };
@@ -102,7 +109,7 @@ export function buildReportModel(r: ScanResult): ReportModel {
   const partial = r.partial || r.grade.partial;
   if (partial) summary.push('The scan stopped early, so the grade is provisional.');
 
-  const note = (c: CheckResult) => c.probes.find((p) => p.note)?.note;
+  const note = (c: CheckResult) => c.probes.find((p) => p.note && p.outcome !== 'needs-human')?.note; // manual instructions go to `manual`
   return {
     name: redactSecrets(r.name),
     target: safeTargetUrl(r.target),
@@ -119,6 +126,7 @@ export function buildReportModel(r: ScanResult): ReportModel {
       checkId: c.checkId, title: c.title, outcome: c.outcome,
       probes: c.probes.filter((p) => !p.variant).length, variants: c.probes.filter((p) => p.variant).length,
       note: note(c) === undefined ? undefined : clean(note(c) as string),
+      manual: [...new Set(c.probes.filter((p) => p.outcome === 'needs-human').map((p) => (p.note ? manualText(p.note) : 'Check this area by hand.')))],
     })),
     notRun: r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
   };

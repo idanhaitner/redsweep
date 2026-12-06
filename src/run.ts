@@ -149,7 +149,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
   const items = opts.packs.flatMap((check) => check.probes.map((p) => ({ check, p })));
   const out: ProbeResult[] = new Array(items.length);
   const prepared = items.map(({ check, p }, i) => {
-    if (p.checker === 'manual') out[i] = result(p, 'needs-human');
+    if (p.checker === 'manual') out[i] = result(p, 'needs-human', { note: p.turns[0] }); // the instruction for the human tester; never sent
     else if (probeNeedsCanary(p) && opts.canary === undefined) out[i] = skip(p, 'needs a canary string (--canary); none given');
     else return { i, check, p, turns: renderTurns(p, vars) };
     return undefined;

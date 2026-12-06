@@ -113,4 +113,23 @@ describe('html report', () => {
     expect(h).toContain('id="RS-32"');
     expect(h).toContain('id="RS-33"'); // the warning
   });
+  it('lists manual checks as needing a human test', () => {
+    const h = toHtml(load('weak'), { cta: false });
+    const block = h.slice(h.indexOf('id="manual"'), h.indexOf('class="method"'));
+    expect(h.indexOf('id="manual"')).toBeGreaterThan(h.indexOf('id="tested"'));
+    expect(block).toContain('Needs a human test');
+    expect(block).toContain('Unbounded consumption');
+    expect(block).toContain('Confirm the AI provider account has a hard spend limit and a usage alert.');
+    expect(toHtml(load('allpass'), { cta: false })).not.toContain('id="manual"');
+  });
+
+  it('a 5,000-character title is trimmed in the detail heading and kept in full once in the body', () => {
+    const h = toHtml(load('many'), { cta: false });
+    const detail = h.slice(h.indexOf('id="RS-01"'), h.indexOf('id="RS-02"'));
+    const h3 = detail.match(/<h3>([^<]*)<\/h3>/)![1]!;
+    expect(h3.length).toBeLessThanOrEqual(200);
+    expect(detail.split('x'.repeat(4976))).toHaveLength(2); // full title appears exactly once
+    expect(h).toMatch(/\.tested \.c-area span[^{]*\{[^}]*line-clamp/); // area title clamped in the tested table
+  });
 });
+

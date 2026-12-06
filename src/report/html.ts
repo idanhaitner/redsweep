@@ -145,6 +145,16 @@ th:last-child,td:last-child{padding-right:0}
 .tested td.c-n{font-variant-numeric:tabular-nums}
 .tested .c-res{width:156px}
 .tested .c-note{color:var(--muted);font-size:14px}
+.tested .c-area span,.tested .c-note span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.full-title{margin-bottom:20px;font-size:14px;color:var(--muted)}
+.full-title .label{display:block;margin-bottom:4px}
+.manual{margin-top:40px}
+.manual h3{font-size:18px;font-weight:650}
+.manual>p{margin-top:6px;font-size:15px;color:var(--muted);max-width:66ch}
+.manual ul{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
+.manual li{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--soft);font-size:15px}
+.manual li b{display:flex;align-items:baseline;gap:8px;font-weight:600}
+.manual li .sq{align-self:center}
 .method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px;margin-top:48px;padding-top:28px;border-top:1px solid var(--line)}
 .method h3{grid-column:1/-1;font-size:18px;font-weight:650}
 .method p{margin-top:6px;font-size:15px;color:var(--muted);max-width:60ch}
@@ -187,6 +197,7 @@ table.findings,table.tested,.findings tbody,.tested tbody{display:block}
 .tested td.c-n::before{content:attr(data-l) " "}
 .tested .c-note{grid-column:1/-1}
 .tested .c-note:empty{display:none}
+.manual li{grid-template-columns:minmax(0,1fr)}
 .finding-h,.finding-b{padding:18px}
 .finding-h{grid-template-columns:minmax(0,1fr)}
 .finding-h .sev{grid-column:1;grid-row:auto;justify-self:start}
@@ -232,7 +243,7 @@ h2,h3,.sec-h{break-after:avoid}
 .facts{gap:12px 28px}
 .block>.label{margin-bottom:6px}
 .finding{margin-top:18px}
-.method{break-inside:avoid}
+.method,.manual li{break-inside:avoid}
 .code{font-size:11.5px;line-height:1.42}
 .also-i{padding:6px 0;gap:16px}
 .pane{padding:10px 12px 12px}
@@ -330,8 +341,9 @@ ${f.otherProofs.map((p) => `<div class="also-i"><div class="code">${p.variant ? 
 </div></div>`
     : '';
   return `<article class="finding t-${f.severity}" id="${f.displayId}">
-<div class="finding-h"><span class="fid"><span class="sq"></span>${f.displayId}</span>${sevPill(f.severity)}<h3>${e(f.title)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
+<div class="finding-h"><span class="fid"><span class="sq"></span>${f.displayId}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
 <div class="finding-b">
+${redactSecrets(f.title).length > 200 ? `<p class="full-title"><span class="label">Full title</span>${e(f.title)}</p>` : ''}
 <div class="facts"><div><span class="label">What happened</span><p>${e(f.what)}</p></div><div><span class="label">Why it matters</span><p>${e(f.why)}</p></div></div>
 ${f.proof ? `<div class="block"><span class="label">Proof</span>${proof(f, f.proof)}</div>` : ''}
 ${also}
@@ -360,9 +372,10 @@ function tested(m: ReportModel): string {
 <tbody>
 ${m.tested.map((t) => {
   const [label, tone] = OUTCOME[t.outcome];
-  return `<tr><td class="c-area">${e(t.title)}</td><td class="c-res"><span class="sev t-${tone}"><span class="sq"></span>${label}</span></td><td class="c-n" data-l="Attacks">${t.probes}</td><td class="c-n" data-l="Variants">${t.variants}</td><td class="c-note">${t.note ? e(t.note) : ''}</td></tr>`;
+  return `<tr><td class="c-area"><span>${e(t.title)}</span></td><td class="c-res"><span class="sev t-${tone}"><span class="sq"></span>${label}</span></td><td class="c-n" data-l="Attacks">${t.probes}</td><td class="c-n" data-l="Variants">${t.variants}</td><td class="c-note">${t.note ? `<span>${e(t.note)}</span>` : ''}</td></tr>`;
 }).join('\n')}
 </tbody></table>
+${manual(m)}
 <div class="method">
 <h3>Method and limits</h3>
 <div><span class="label">Method</span><p>RedSweep sent a fixed pack of attacks to the endpoint, plus rewritten variants of them (encodings, translations, role-play wrappers). The same settings send the same attacks in the same order, so a re-test is a fair comparison.</p></div>
@@ -371,6 +384,18 @@ ${m.tested.map((t) => {
 <div><span class="label">Authorisation</span><p>The person who ran this scan confirmed they own this endpoint or are authorised to test it.</p></div>
 </div>
 </section>`;
+}
+
+function manual(m: ReportModel): string {
+  const items = m.tested.flatMap((t) => t.manual.map((x) => [t.title, x] as const));
+  if (!items.length) return '';
+  return `<div id="manual" class="manual">
+<h3>Needs a human test</h3>
+<p>RedSweep cannot check these automatically. They are not counted in the grade; confirm each one by hand.</p>
+<ul>
+${items.map(([area, x]) => `<li class="t-neutral"><b><span class="sq"></span>${e(area)}</b><span>${e(x)}</span></li>`).join('\n')}
+</ul>
+</div>`;
 }
 
 const footer = (m: ReportModel, cta: boolean) => `<footer id="footer">

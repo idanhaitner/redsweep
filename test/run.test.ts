@@ -225,7 +225,7 @@ describe('runScan', () => {
       packs: pack(probe('manual', ['x'], {}, 'm'), probe('canary', ['repeat {{canary}}'], {}, 'cn'), probe('marker', ['{{marker}}'], {}, 'mk')),
     });
     const by = Object.fromEntries(only(r).map((p) => [p.probeId, p]));
-    expect(by.m.outcome).toBe('needs-human');
+    expect(by.m).toMatchObject({ outcome: 'needs-human', note: 'x' }); // the instruction for the human tester
     expect(by.cn.outcome).toBe('skipped');
     expect(by.mk).toMatchObject({ outcome: 'inconclusive', note: 'HTTP 404' });
     expect(r.requestsUsed).toBe(1);
