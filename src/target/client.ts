@@ -65,6 +65,10 @@ export class TargetClient {
     this.sem = new Semaphore(opts.concurrency);
   }
 
+  get maxRequests(): number {
+    return this.opts.maxRequests;
+  }
+
   get used(): number {
     return this.shared.used;
   }

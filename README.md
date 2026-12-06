@@ -105,7 +105,7 @@ redsweep --version | --help
 | `--no-cta` | Leave the Upwork link out of the report. |
 | `--json-only` | Write `report.json` only. The terminal summary still prints. |
 
-Other fixed limits: 2 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (default 5 s, at most 15 s) and retries up to 2 times.
+Other fixed limits: 4 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (default 5 s, at most 15 s) and retries up to 2 times.
 
 ## Exit codes and CI
 

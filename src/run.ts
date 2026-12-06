@@ -27,7 +27,7 @@ export interface RunOptions {
   scrub?: string[];
   /** Spread of the 30 rate-burst sends; default 10000. The report states the measured time. */
   burstWindowMs?: number;
-  /** Request budget the plan must fit; without it only base probes run (no variants). */
+  /** Request budget the plan must fit; default: the client's request cap. */
   budget?: number;
   /** Run every variant of every eligible probe (still bounded by `budget`). */
   deep?: boolean;
@@ -155,24 +155,25 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
 
   // Plan first: it decides the variants and which base probes fit the budget.
   const planOpts = { deep: opts.deep ?? false, history: adapter.supportsHistory, canary: opts.canary !== undefined };
-  const plan = opts.budget === undefined ? undefined : planScan(opts.packs, vars, { ...planOpts, budget: opts.budget });
-  if (plan && opts.onPlan) {
+  const budget = opts.budget ?? client.maxRequests;
+  const plan = planScan(opts.packs, vars, { ...planOpts, budget });
+  if (opts.onPlan) {
     const needed = plan.dropped > 0 ? planScan(opts.packs, vars, { ...planOpts, budget: Infinity }).requests + HEADROOM : 0;
     opts.onPlan({ plan, needed });
   }
-  const planned = new Set(plan?.items.filter((it) => !it.variant).map((it) => it.probe.id));
+  const planned = new Set(plan.items.filter((it) => !it.variant).map((it) => it.probe.id));
   let droppedBase = false;
 
   // Flatten in pack order, then the variants; results are placed back by index so check order is stable.
   const items: { check: PackCheck; p: Probe; variant?: string; turns?: string[] }[] = [
     ...opts.packs.flatMap((check) => check.probes.map((p) => ({ check, p }))),
-    ...(plan?.items.filter((it) => it.variant).map((it) => ({ check: it.check, p: it.probe, variant: it.variant, turns: it.turns })) ?? []),
+    ...(plan.items.filter((it) => it.variant).map((it) => ({ check: it.check, p: it.probe, variant: it.variant, turns: it.turns })) ?? []),
   ];
   const out: ProbeResult[] = new Array(items.length);
   const prepared = items.map(({ check, p, variant, turns }, i) => {
     if (p.checker === 'manual') out[i] = result(p, 'needs-human', { note: p.turns[0] }); // the instruction for the human tester; never sent
     else if (probeNeedsCanary(p) && opts.canary === undefined) out[i] = skip(p, 'needs a canary string (--canary); none given');
-    else if (plan && !variant && !planned.has(p.id) && !(p.turns.length > 1 && !adapter.supportsHistory)) {
+    else if (!variant && !planned.has(p.id) && !(p.turns.length > 1 && !adapter.supportsHistory)) {
       droppedBase = true;
       out[i] = skip(p, 'outside the request budget');
     } else return { i, check, p, turns: turns ?? renderTurns(p, vars) };

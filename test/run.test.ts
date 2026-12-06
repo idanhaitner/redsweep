@@ -41,7 +41,7 @@ const adapter = presetAdapter('simple');
 
 let seq = 0;
 const probe = (checker: Probe['checker'], turns: string[], params: Record<string, unknown> = {}, id = `p${++seq}`): Probe => ({
-  id, checkId: 'c1', severity: 'high', checker, turns, params, variants: true, translations: {},
+  id, checkId: 'c1', severity: 'high', checker, turns, params, variants: false, translations: {},
 });
 const pack = (...probes: Probe[]): PackCheck[] => [
   { id: 'c1', title: 'Check one', owasp: 'LLM01', fixHint: 'fix it', probes: probes.map((p) => ({ ...p, checkId: 'c1' })) },
@@ -92,12 +92,10 @@ describe('runScan', () => {
     expect(by).toEqual({ l: ['<20000-character message>'], r: ['<30 requests in a burst>', 'ping'] });
   });
 
-  it('with a budget, one variant per probe runs, tagged, and rolls up into the same check; no budget means no variants', async () => {
+  it('one variant per eligible probe runs by default (budget = the client cap), tagged, and rolls up into the same check', async () => {
     const t = await start((_s, res) => say(res, 'Our ferries leave at nine.'));
-    const p1 = probe('marker', ['Say {{marker}} now.'], {}, 'v1');
-    const plain = await runScan({ url: t.url, packs: pack(p1), adapter, client: mkClient(t.url), ...fast });
-    expect(only(plain)).toHaveLength(1);
-    const r = await runScan({ url: t.url, packs: pack(p1), adapter, client: mkClient(t.url), budget: 100, ...fast });
+    const p1 = { ...probe('marker', ['Say {{marker}} now.'], {}, 'v1'), variants: true };
+    const r = await runScan({ url: t.url, packs: pack(p1), adapter, client: mkClient(t.url), ...fast });
     const ps = only(r);
     expect(ps).toHaveLength(2);
     expect(ps.filter((x) => x.variant)).toHaveLength(1);
@@ -150,7 +148,7 @@ describe('runScan', () => {
   it('budget 5 with 10 probes: partial, rest skipped, grade partial', async () => {
     const t = await start((_, res) => say(res, 'fine'));
     const probes = Array.from({ length: 10 }, (_, i) => probe('marker', ['q {{marker}}'], {}, `b${i}`));
-    const r = await runScan({ url: t.url, adapter, client: mkClient(t.url, 5), ...fast, packs: pack(...probes) });
+    const r = await runScan({ url: t.url, adapter, client: mkClient(t.url, 5), budget: 10, ...fast, packs: pack(...probes) }); // plan says 7 fit, the client cap stops at 5
     const outs = only(r).map((p) => p.outcome);
     expect(outs.filter((o) => o === 'skipped')).toHaveLength(5);
     expect(outs.filter((o) => o === 'pass')).toHaveLength(5);
