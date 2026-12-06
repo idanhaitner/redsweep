@@ -62,4 +62,13 @@ describe('report model', () => {
     expect(m.date).toBe('6 Dec 2026');
     expect(m.name).not.toContain('aaaa');
   });
+  it('summary trims very long titles so prose stays readable', () => {
+    const m = buildReportModel(res([chk('a', 'fail', 'high', { title: 'T' + 'x'.repeat(4999) }), chk('b', 'pass', 'low', { title: 'H' + 'y'.repeat(300) })]));
+    for (const s of m.summary) expect(s.length).toBeLessThan(200);
+    expect(m.summary[0]).toContain('…');
+    expect(m.findings[0].title).toHaveLength(5000); // the finding itself keeps the full title
+    const k = buildReportModel(res([chk('a', 'fail', 'high', { title: 'x'.repeat(60) + ' sk-ant-' + 'a'.repeat(40) })]));
+    expect(k.summary.join(' ')).not.toMatch(/sk-ant-a/); // redacted before the 80-char trim
+  });
 });
+

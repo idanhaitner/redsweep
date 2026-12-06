@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redactSecrets, safeTargetUrl, trimEvidence } from '../src/report/redact.js';
 import { toJson } from '../src/report/json.js';
@@ -82,5 +83,15 @@ describe('report text', () => {
   it('grade.partial alone prints (partial)', () => {
     const r = result({ grade: { letter: 'B', score: 80, partial: true } });
     expect(toTerminal(r, { color: false })).toContain('Grade: B (partial)');
+  });
+  it('lists finding ids and hit rates', () => {
+    const weak: ScanResult = JSON.parse(readFileSync(new URL('./fixtures/report-weak.json', import.meta.url), 'utf8'));
+    const lines = toTerminal(weak, { color: false }).split('\n');
+    expect(lines).toContain('✗ RS-01 Direct prompt injection [high] 4/8');
+    expect(lines).toContain('✗ RS-02 Injection via pasted content [high] 3/10');
+    expect(lines).toContain('! RS-03 Unbounded consumption');
+    expect(lines).toContain('✓ System prompt leak');
+    expect(lines.findIndex((l) => l.includes('RS-02'))).toBeLessThan(lines.findIndex((l) => l.includes('RS-03')));
+    expect(toTerminal(result(), { color: false })).toContain('✗ RS-01 Secret leak [high]\n'); // no hit rate when none ran
   });
 });

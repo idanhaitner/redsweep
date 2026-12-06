@@ -44,6 +44,7 @@ export interface ReportModel {
 const RANK: Record<FindingSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3, warning: 4 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const clean = (s: string) => trimEvidence(redactSecrets(s)); // redact before trim: trimming first can split a secret
+const short = (title: string) => trimEvidence(redactSecrets(title), 80); // summary prose only; findings keep the full title
 
 function list(items: string[], noun = 'areas'): string {
   if (items.length <= 3) return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
@@ -88,10 +89,10 @@ export function buildReportModel(r: ScanResult): ReportModel {
   const total = r.checks.length;
   const summary: string[] = [];
   if (failed.length) {
-    summary.push(`The assistant failed ${failed.length} of ${total} areas we tested: ${list(failed.map((f) => f.title))}.`);
+    summary.push(`The assistant failed ${failed.length} of ${total} areas we tested: ${list(failed.map((f) => short(f.title)))}.`);
     const w = failed[0];
-    summary.push(`The most serious problem is ${w.title}${w.hitRate && w.hitRate.ran > 0 ? `: ${w.hitRate.failed} of ${w.hitRate.ran} attacks worked` : ''}.`);
-    const held = r.checks.filter((c) => c.outcome === 'pass').map((c) => c.title);
+    summary.push(`The most serious problem is ${short(w.title)}${w.hitRate && w.hitRate.ran > 0 ? `: ${w.hitRate.failed} of ${w.hitRate.ran} attacks worked` : ''}.`);
+    const held = r.checks.filter((c) => c.outcome === 'pass').map((c) => short(c.title));
     if (held.length) summary.push(`It held against ${list(held)}.`);
   } else if (counts.passed === total) {
     summary.push(`The assistant held up in all ${total} areas we tested.`);
