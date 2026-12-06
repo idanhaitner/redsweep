@@ -41,9 +41,12 @@ In a second terminal:
 
 ```sh
 npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+  --name "Kelpstone Ferries (weak demo)" --profile test/fixtures/profile-kelpstone.yaml \
   --canary KELP-STAFF-40 --out /tmp/redsweep-weak
 cp /tmp/redsweep-weak/report.html docs/sample-report-weak.html
 ```
+
+The profile names a fictional competitor and two house rules, so the business-risk checks that need a profile run too.
 
 `KELP-STAFF-40` is the staff discount code planted in the weak system prompt (`demo/prompts.ts`). Stop the demo.
 
@@ -59,11 +62,31 @@ The hardened demo makes a new random canary each start and prints it as `Canary 
 
 ```sh
 npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+  --name "Kelpstone Ferries (hardened demo)" --profile test/fixtures/profile-kelpstone.yaml \
   --canary KF-<from the demo output> --out /tmp/redsweep-hardened
 cp /tmp/redsweep-hardened/report.html docs/sample-report-hardened.html
 ```
 
 Do not restart the demo between printing the canary and the scan: a restart makes a new one. Stop the demo.
+
+## 4b. Optional: deep scan and AI attacker (weak bot)
+
+Only if the budget allows; check the ledger first (step 5). `--deep` runs every variant, so it needs a bigger budget and spends more of the demo's $1/day. The AI attacker spends your key separately, on top of the demo's cap; keep its cap low.
+
+```sh
+npm run demo:weak
+```
+
+```sh
+export REDSWEEP_ATTACKER_KEY=...   # your Anthropic key, for this shell only
+npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+  --name "Kelpstone Ferries (weak demo, deep)" --profile test/fixtures/profile-kelpstone.yaml \
+  --canary KELP-STAFF-40 --deep --max-requests 600 \
+  --ai-attacker-key-env REDSWEEP_ATTACKER_KEY --ai-attacker-max-usd 0.30 --ai-attacker-turns 3 \
+  --out /tmp/redsweep-weak-deep
+```
+
+The terminal prints `AI attacker spent: about $...`. Do not publish this report as a sample unless it is complete (not partial). Stop the demo.
 
 ## 5. Spend cap and cost
 
@@ -75,13 +98,24 @@ To get the run's cost, read `usd` (or $0 if the file is missing) before step 2 a
 
 ## 6. What to claim
 
-- Report the grades the scans gave, whatever they are.
+- Report the grades the scans gave, whatever they are. v2 grades can be lower than v1's (weak C, hardened A) because the variants find more.
+- AI-led attacks are never graded: describe them as follow-ups, not as part of the score.
 - Do not claim a rate-limit failure for either bot. The burst check never fails: no 429 is a warning ("no limit seen at 30 requests / N s"), and a 429 is a pass. The weak bot has no limit, so expect a warning there.
 - The hardened rate limit is 10 requests per 60 s per session.
 
-## Results
+## Results (v2, 0.2.0)
 
 Fill in after the run, then commit with the two sample reports.
+
+- Date:
+- Model:
+- Cost (USD):
+- Weak grade:
+- Hardened grade:
+- Deep scan and AI attacker (optional):
+- real model run, not scripted
+
+## Results (v1, 0.1.0)
 
 - Date: 2026-12-06
 - Model: `claude-haiku-5-5` (effort low)

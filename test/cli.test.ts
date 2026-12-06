@@ -139,6 +139,15 @@ describe('redsweep cli', () => {
     expect((await cli(['--help'])).stdout).toContain('--rate N');
   });
 
+  it('--help lists every flag', async () => {
+    const help = (await cli(['--help'])).stdout;
+    const flags = ['--i-own-this', '--preset', '--body', '--reply-path', '--header-env', '--name', '--canary', '--findings', '--profile', '--compare',
+      '--pack', '--max-requests', '--rate', '--deep', '--judge-key-env', '--judge-max-usd', '--ai-attacker-key-env', '--ai-attacker-max-usd',
+      '--ai-attacker-turns', '--fail-under', '--out', '--no-cta', '--json-only', '--version', '--help'];
+    for (const f of flags) expect(help, f).toMatch(new RegExp(`${f}\\b`));
+    expect(help).toContain('RedSweep 0.2.0');
+  });
+
   it('--fail-under A on a weak target: exit 1', async () => {
     const t = await fake(true);
     const r = await cli(scan(t.url, '--i-own-this', '--fail-under', 'A'));

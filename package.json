@@ -1,6 +1,6 @@
 {
   "name": "redsweep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grade an AI chat, RAG or agent endpoint's security in about two minutes.",
   "license": "MIT",
   "type": "module",

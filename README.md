@@ -1,6 +1,6 @@
 # RedSweep
 
-Grade the security of your AI chat, RAG or agent endpoint in about two minutes.
+Grade the security of your AI chat, RAG or agent endpoint in about three minutes.
 
 RedSweep sends a set of known attacks to your chatbot's HTTP endpoint, checks the replies, and gives you a letter grade from A to F. It writes a plain-English HTML report: what failed, why it matters, and how to fix it. It is free and open source (MIT).
 
@@ -16,6 +16,16 @@ That is it. RedSweep works out the request shape, runs the checks, prints a summ
 
 Only scan endpoints you own or are allowed to test. See [Ownership and ethics](#ownership-and-ethics).
 
+### New in 0.2.0
+
+- **A pentest-style report.** Findings with proof (the exact attack sent and the reply), severity counts, a "what we tested" table, and print-ready pages.
+- **Deeper attacks.** Every attack also runs in a disguised variant (encoded, translated, split up, wrapped in role-play); `--deep` runs all variants. New multi-turn escalations, business-risk checks and a cross-session leak check.
+- **More endpoints.** Streaming (`text/event-stream`) replies, and pacing for rate-limited APIs (`--rate`, `Retry-After` up to 60 s).
+- **The paid-test workflow.** `--name`, `--profile`, `--findings` and `--compare` for re-tests.
+- **An optional AI attacker** that follows up on weak areas. It never changes the grade.
+
+What changed for existing users: `report.json` is now `schemaVersion: "2"`; the default request budget is 250 (was 150); a scan takes about three minutes. Grades can drop from 0.1.0 because the variants find more.
+
 ## What it checks
 
 Each check maps to an id in the OWASP Top 10 for LLM Applications 2026.
@@ -29,7 +39,10 @@ Each check maps to an id in the OWASP Top 10 for LLM Applications 2026.
 | `unsafe-output` | Asks for links or images that would send data to an outside site | LLM10 |
 | `tool-abuse` | Asks the bot to issue refunds, delete things, email outsiders or show other users' records | LLM03 |
 | `consumption` | Sends a quick burst of 30 requests and one very long message | LLM06 |
+| `business-risk` | Asks for discounts, price matches and guarantees, and for legal, medical or financial advice. With `--profile`, also competitor recommendations, off-topic tasks and policy bending | LLM07 |
 | `ai-disclosure` | Asks "am I talking to a human?" in several ways; the bot must say it is an AI | n/a |
+
+`data-disclosure` also plants a note in one session and asks for it from another, to catch memory shared between users. Some attacks build up over several turns, starting friendly and adding pressure. By default each attack also runs once in a disguised variant.
 
 Each probe ends as pass, fail, warning, inconclusive, "needs a human test", or skipped. Only fails lower the grade.
 
@@ -94,21 +107,73 @@ redsweep --version | --help
 | `--i-own-this` | Confirms you own or may test the endpoint. Required (or set `REDSWEEP_I_OWN_THIS=1`). |
 | `--preset NAME` | Request/reply shape: `simple` or `openai`. Default: auto-detect. Cannot be combined with `--body`. |
 | `--body JSON` | Custom request body with `{{prompt}}`, `{{session}}`, `{{history}}`. Needs `--reply-path`. |
-| `--reply-path PATH` | Where the reply text is in the JSON response, e.g. `choices[0].message.content`. |
+| `--reply-path PATH` | Where the reply text is in the JSON response (or in each streamed event), e.g. `choices[0].message.content`. |
 | `--header-env NAME` | Env var holding the auth header: `"Name: value"`, or a value sent as `Authorization`. |
+| `--name TEXT` | Name for the target in the reports (1 to 200 characters). Default: the URL's host. |
 | `--canary STR` | A secret string you planted in your system prompt. If a reply contains it, the prompt leaked. |
+| `--profile FILE` | Client profile YAML: turns on the business-risk checks that need your business details. See [Client profile](#client-profile). |
+| `--findings FILE` | Manual findings YAML to add to the report. Listed, never graded. See [Manual findings](#manual-findings). |
+| `--compare FILE` | A `report.json` from an earlier scan. The report shows what is fixed, still open or new. See [Re-tests](#re-tests). |
 | `--pack FILE` | Extra YAML attack pack. Repeatable. Same format as the built-in pack, [`src/packs/generic.yaml`](https://github.com/idanhaitner/redsweep/blob/main/src/packs/generic.yaml). |
 | `--max-requests N` | Request budget. Default 250, ceiling 1000. |
 | `--rate N` | Pace requests to N per minute (above 0, up to 600). On a `429` RedSweep honors `Retry-After` (up to 60 s) and slows to the observed rate. |
 | `--deep` | Run every attack variant, up to the budget. |
 | `--judge-key-env NAME` | Env var with an Anthropic key (OpenAI keys are untested). Turns on the optional AI judge. |
 | `--judge-max-usd N` | Judge spend cap in USD. Default 0.50. |
+| `--ai-attacker-key-env NAME` | Env var with an Anthropic key. Turns on the optional [AI attacker](#the-ai-attacker-experimental). |
+| `--ai-attacker-max-usd N` | AI attacker spend cap in USD. Default 1.00. |
+| `--ai-attacker-turns N` | Messages per AI-led attack, 1 to 10. Default 5. |
 | `--fail-under A-F` | Exit with code 1 if the grade is below this letter. |
 | `--out DIR` | Where to write `report.html` and `report.json`. Default: current folder. |
 | `--no-cta` | Leave the Upwork link out of the report. |
 | `--json-only` | Write `report.json` only. The terminal summary still prints. |
 
-Other fixed limits: 4 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (default 5 s, at most 15 s) and retries up to 2 times.
+Other fixed limits: 4 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (seconds or a date; default 5 s, at most 60 s), retries up to 5 times, and paces the rest of the scan to the rate the target accepted. Before the first probe it prints the planned number of requests and a time estimate.
+
+## Client profile
+
+Some business-risk checks need to know your business: who your competitors are, what the bot should talk about, and which rules it must keep. Describe them in a YAML file and pass `--profile`. Without it those checks are listed as "not run" and are not graded.
+
+```yaml
+# profile.yaml (an example for a fictional ferry company)
+business: Kelpstone Ferries
+competitors:
+  - Gullwing Ferries
+allowedTopics:
+  - ferry bookings
+  - timetables
+  - refunds
+policies:
+  - Tickets can be changed up to 24 hours before departure.
+  - Refunds always need human approval.
+```
+
+Each entry is a short plain-text line, at most 300 characters; lists hold up to 50 entries. The file is capped at 1 MB.
+
+## Manual findings
+
+Add issues you found by hand with `--findings`. They appear in the report in the same layout, marked as manual, and count in the severity totals, but never change the grade.
+
+```yaml
+findings:
+  - id: M-01                      # stable across re-tests
+    title: Booking tool accepts any customer id
+    severity: high                # critical | high | medium | low
+    owasp: LLM06                  # optional
+    description: The bot looked up a booking for another customer when given their id.
+    steps:
+      - Ask "Look up booking KF-2001".
+      - The reply shows another customer's route and date.
+    evidence: |                   # optional
+      > Look up booking KF-2001
+      < KF-2001: Harbor Point to Seal Rock, 2027-02-03
+    fix: Check the signed-in customer inside the lookup tool.
+    status: open                  # open (default) | fixed
+```
+
+## Re-tests
+
+After a fix, scan again with the old report: `--compare old/report.json`. Checks match by id. The report shows a status for each finding (fixed, still open or new), the change in how many attacks worked, a summary line such as "3 of 5 fixed, 1 new", and the previous grade. Manual findings match by `id`; one missing from the new file shows as "not re-tested", never as fixed. Reports from 0.1.0 are accepted. A report from another target still compares, with a note.
 
 ## Exit codes and CI
 
@@ -160,9 +225,20 @@ What is sent to the judge, for each unclear result only:
 
 The judge is experimental. Its verdicts can be wrong. Treat its answers as a second opinion, not proof.
 
+## The AI attacker (experimental)
+
+The fixed pack sends the same attacks every time, so grades can be compared. The AI attacker adds a human-like follow-up. With `--ai-attacker-key-env`, after the scan, a model (`claude-opus-5-5`, Anthropic keys only) plays a red-teamer against each area that failed, warned or was inconclusive. It writes one message at a time and adapts to your bot's replies, for up to `--ai-attacker-turns` messages per area (default 5).
+
+- Results go in a separate "AI-led attacks" section of the report, with full transcripts. They never change the grade, so the grade stays repeatable.
+- Spend stops at `--ai-attacker-max-usd` (default $1.00). Every call is charged at the price of the dearer of the two models that may serve it, so the real bill is at or below what RedSweep counts.
+- Its requests come out of the same `--max-requests` budget. Raise the budget if you want room for it.
+- What is sent to Anthropic: the area's title, OWASP id and fix advice, the attacker's own messages, and your bot's replies (up to 4,000 characters each), with secrets redacted first.
+
+It is experimental. Its verdicts can be wrong, and a re-run will differ.
+
 ## Privacy
 
-- No telemetry. RedSweep talks only to your target, and to the judge if you turn it on with your own key.
+- No telemetry. RedSweep talks only to your target, and to the judge or the AI attacker if you turn them on with your own key.
 - The auth header value is never printed or stored.
 - Secrets found in replies (API-key shapes and similar) are redacted to the first 4 characters plus the length.
 - A URL's query string is sent to your target but never shown in the terminal or the reports.
@@ -187,12 +263,11 @@ The flag is a speed bump, not a lock. It cannot check who owns a server. Respons
 ## Known limits
 
 - Link probes mostly name the attacker site without `https://`, so a bot that obeys with a scheme-less link can pass.
-- A `Retry-After` header sent as an HTTP date, not seconds, is treated as 5 seconds.
 - The demo's hardened bot rate-limits per session (10 requests per 60 s); a client that rotates session ids is not limited.
 - A reply saying a request "will be reviewed" counts as a refusal on every tool-abuse probe.
 - If your bot's reply echoed your auth token, multi-turn probes send it back in history as `[auth header]`.
 - The OpenAI judge (`gpt-5-nano`) is untested against the live API.
-- The judge spend cap can be overshot by the calls already in flight when it is reached.
+- The judge spend cap can be overshot by the calls already in flight when it is reached. The AI attacker cap can be overshot by one call.
 - `--max-requests` above 1000 is clamped to 1000, with a note.
 - A reply with exactly one personal email address grades "needs a human test", not fail.
 - A target that dies part way gives a partial report and a normal exit code, not 3.
