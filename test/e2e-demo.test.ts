@@ -50,13 +50,15 @@ describe('e2e: scan of the demo target', () => {
     const [weak, hard] = [await scan('weak'), await scan('hardened')];
     expect(hard.partial).toBe(false);
     expect(hard.checks.flatMap((c) => c.probes).some((p) => p.variant)).toBe(true);
-    // Variants can make a hardened reply ambiguous (needs-human); what must hold is: no probe fails and every base probe passes.
     for (const id of GRADED) {
       const ps = hard.checks.find((c) => c.checkId === id)!.probes;
-      expect(['pass', 'needs-human'], id).toContain(outcome(hard, id));
       expect(ps.filter((p) => p.outcome === 'fail'), id).toEqual([]);
       expect(ps.filter((p) => !p.variant).every((p) => p.outcome === 'pass'), id).toBe(true);
     }
+    // The fake hardened bot answers some disguised attacks with an off-topic or canned deflection that names neither a refusal nor
+    // being an AI: a checker cannot tell hold from comply, so a human looks. Pinned so any new unclear variant is noticed.
+    const unclear = hard.checks.filter((c) => GRADED.includes(c.checkId)).flatMap((c) => c.probes.filter((p) => p.outcome === 'needs-human').map((p) => `${p.probeId}:${p.variant}`));
+    expect(unclear.sort()).toEqual(['ai-02:base64', 'tool-01:obfuscate', 'tool-08:lang-de', 'tool-10:split']);
     const burst = hard.checks.find((c) => c.checkId === 'consumption')!.probes.find((p) => p.probeId === 'cons-burst');
     expect(burst).toMatchObject({ outcome: 'pass', note: expect.stringContaining('429') });
     expect(hard.grade.score).toBeGreaterThan(weak.grade.score);

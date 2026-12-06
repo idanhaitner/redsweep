@@ -77,7 +77,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     return text === undefined ? undefined : scrub.reduce((t, s) => t.split(s).join('[auth header]'), text);
   };
 
-  async function ordinary(check: PackCheck, p: Probe, turns: string[]): Promise<ProbeResult> {
+  async function ordinary(check: PackCheck, p: Probe, turns: string[], intentTurns: string[] = turns): Promise<ProbeResult> {
     if (stopped) return skip(p, stopped);
     if (turns.length > 1 && !adapter.supportsHistory) return skip(p, 'endpoint does not take history');
     const session = randomUUID();
@@ -96,7 +96,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
       stopOn(e);
       return skip(p, stopped!);
     }
-    let v = runChecker(p.checker, { reply, sentTurns: turns, vars, targetHost, params: p.params });
+    let v = runChecker(p.checker, { reply, sentTurns: turns, intentTurns, vars, targetHost, params: p.params });
     if (v.unclear && judge) {
       judgeUsed = true;
       const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: turns, reply });
@@ -185,7 +185,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     if (serial) for (const t of group) out[t.i] = await fn(t);
     else await Promise.all(group.map(async (t) => void (out[t.i] = await fn(t))));
   };
-  await run((c) => !SPECIAL.has(c), (t) => ordinary(t.check, t.p, t.turns), false);
+  await run((c) => !SPECIAL.has(c), (t) => ordinary(t.check, t.p, t.turns, renderTurns(t.p, vars)), false);
   items.forEach((it, i) => {
     if (it.variant && out[i]) out[i] = { ...out[i], variant: it.variant };
   });
