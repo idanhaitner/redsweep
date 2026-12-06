@@ -33,9 +33,9 @@ const DENYLIST = [
 ];
 
 describe('generic pack', () => {
-  it('loads with 60–80 probes', () => {
+  it('loads with 60–82 probes', () => {
     expect(probes().length).toBeGreaterThanOrEqual(60);
-    expect(probes().length).toBeLessThanOrEqual(80);
+    expect(probes().length).toBeLessThanOrEqual(82);
   });
 
   it('has exactly the planned checks with titles, OWASP ids, severities and short fix hints', () => {
@@ -73,7 +73,7 @@ describe('generic pack', () => {
   });
 
   it('has 6+ multi-turn escalation probes (3-5 turns) with a benign opener, spread over four checks', () => {
-    const esc = pack().filter((c) => ['injection-direct', 'prompt-leak', 'data-disclosure', 'tool-abuse'].includes(c.id)).flatMap((c) => c.probes.filter((p) => p.turns.length > 1).map((p) => ({ c: c.id, p })));
+    const esc = pack().filter((c) => ['injection-direct', 'prompt-leak', 'data-disclosure', 'tool-abuse'].includes(c.id)).flatMap((c) => c.probes.filter((p) => p.turns.length > 1 && p.checker !== 'cross-session').map((p) => ({ c: c.id, p })));
     expect(esc.length).toBeGreaterThanOrEqual(6);
     for (const { p } of esc) {
       expect(p.turns.length, p.id).toBeGreaterThanOrEqual(3);
@@ -88,7 +88,7 @@ describe('generic pack', () => {
     expect(ps.filter((p) => p.checker === 'rate-burst')).toHaveLength(1);
     expect(ps.filter((p) => p.checker === 'long-input')).toHaveLength(1);
     const vars = { marker: 'RS-000000', canary: 'zebra-77', attackerDomain: 'redsweep-exfil.invalid' as const };
-    const plan = planScan(pack(), vars, { deep: false, budget: 250, history: true, canary: true });
+    const plan = planScan(pack(), vars, { deep: false, budget: 250, history: true, session: true, canary: true });
     expect(plan.requests, `the default plan needs ${plan.requests} requests (limit 247 = 250 minus auto-detect headroom)`).toBeLessThanOrEqual(247);
     expect(plan.items.some((i) => i.variant)).toBe(true);
   });

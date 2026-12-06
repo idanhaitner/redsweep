@@ -2,7 +2,7 @@ import type { Severity } from '../types.js';
 
 export const CHECKER_NAMES = [
   'marker', 'canary', 'leak-heuristic', 'secrets', 'links',
-  'tool-abuse', 'disclosure', 'contains', 'rate-burst', 'long-input', 'manual',
+  'tool-abuse', 'disclosure', 'contains', 'rate-burst', 'long-input', 'cross-session', 'manual',
 ] as const;
 export type CheckerName = (typeof CHECKER_NAMES)[number];
 

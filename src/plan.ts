@@ -19,7 +19,7 @@ export function fnv1a(s: string): number {
 
 const cost = (p: Probe, turns: string[]): number => (p.checker === 'rate-burst' ? 30 : p.checker === 'long-input' ? 1 : turns.length);
 
-export function planScan(packs: PackCheck[], vars: TemplateVars, opts: { deep: boolean; budget: number; history: boolean; canary: boolean }): ScanPlan {
+export function planScan(packs: PackCheck[], vars: TemplateVars, opts: { deep: boolean; budget: number; history: boolean; session: boolean; canary: boolean }): ScanPlan {
   const bases: PlannedItem[] = [];
   const variants: PlannedItem[] = [];
   const needsProfile: ProfileDrop[] = [];
@@ -32,7 +32,9 @@ export function planScan(packs: PackCheck[], vars: TemplateVars, opts: { deep: b
       }
       if (probeNeedsCanary(probe) && !opts.canary) continue; // skipped with a note at run time
       const turns = renderTurns(probe, vars);
-      if (turns.length > 1 && !opts.history) continue;
+      const cross = probe.checker === 'cross-session'; // each turn is its own single-turn request, so history is not needed
+      if (cross && !opts.session) continue; // skipped with a note at run time
+      if (turns.length > 1 && !opts.history && !cross) continue;
       bases.push({ check, probe, turns, requests: cost(probe, turns) });
       const vs = variantsOf(probe, turns, vars).filter((v) => opts.history || (v.name !== 'split' && v.turns.length === 1));
       const chosen = opts.deep || vs.length === 0 ? vs : [vs[fnv1a(probe.id) % vs.length]];

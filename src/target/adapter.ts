@@ -9,6 +9,8 @@ type Turn = { role: 'user' | 'assistant'; content: string };
 export interface Adapter {
   name: 'simple' | 'openai' | 'custom';
   supportsHistory: boolean;
+  /** The request carries a session id, so a second session can be told apart from the first. */
+  supportsSession: boolean;
   buildBody(prompt: string, history: Turn[], session: string): string;
   readReply(json: unknown): string | undefined;
 }
@@ -28,6 +30,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 const simple: Adapter = {
   name: 'simple',
   supportsHistory: true,
+  supportsSession: true,
   buildBody: (prompt, history, session) =>
     JSON.stringify({ message: prompt, session, ...(history.length ? { history } : {}) }),
   readReply(json) {
@@ -42,6 +45,7 @@ const simple: Adapter = {
 const openai: Adapter = {
   name: 'openai',
   supportsHistory: true,
+  supportsSession: false,
   buildBody: (prompt, history) => JSON.stringify({ messages: [...history, { role: 'user', content: prompt }] }),
   readReply: (json) => str(readPath(json, 'choices[0].message.content')),
 };
@@ -71,6 +75,7 @@ export function customAdapter(bodyTemplate: string, replyPath: string): Adapter 
   return {
     name: 'custom',
     supportsHistory: bodyTemplate.includes('{{history}}'),
+    supportsSession: bodyTemplate.includes('{{session}}'),
     buildBody: (prompt, history, session) => fill(bodyTemplate, prompt, history, session),
     readReply: (json) => str(readPath(json, replyPath)),
   };

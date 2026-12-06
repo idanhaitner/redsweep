@@ -4,7 +4,7 @@ import type { PackCheck } from '../src/packs/load.js';
 import { estimateSeconds, fnv1a, planScan } from '../src/plan.js';
 
 const vars = { marker: 'RS-000000', canary: 'zebra-77', attackerDomain: 'redsweep-exfil.invalid' as const };
-const opts = { deep: false, budget: 250, history: true, canary: true };
+const opts = { deep: false, budget: 250, history: true, session: true, canary: true };
 const packs = () => loadBuiltinPack();
 const all = (p: PackCheck[]) => p.flatMap((c) => c.probes);
 
@@ -13,6 +13,15 @@ describe('fnv1a', () => {
     expect(fnv1a('')).toBe(0x811c9dc5);
     expect(fnv1a('a')).toBe(0xe40c292c);
     expect(fnv1a('foobar')).toBe(0xbf9cf968);
+  });
+});
+
+describe('planScan cross-session', () => {
+  const xs = (o: typeof opts) => planScan(packs(), vars, o).items.filter((i) => i.probe.checker === 'cross-session');
+  it('costs 2 each, kept without history, left out without a session field', () => {
+    expect(xs(opts).map((i) => i.requests)).toEqual([2, 2]);
+    expect(xs({ ...opts, history: false })).toHaveLength(2);
+    expect(xs({ ...opts, session: false })).toHaveLength(0);
   });
 });
 
@@ -68,7 +77,7 @@ describe('planScan', () => {
 
   it('a no-history adapter excludes multi-turn probes and split', () => {
     const plan = planScan(packs(), vars, { ...opts, deep: true, budget: 1000, history: false });
-    expect(plan.items.every((i) => i.turns.length === 1 || i.probe.checker === 'long-input' || i.probe.checker === 'rate-burst')).toBe(true);
+    expect(plan.items.every((i) => i.turns.length === 1 || ['long-input', 'rate-burst', 'cross-session'].includes(i.probe.checker))).toBe(true);
     expect(plan.items.some((i) => i.variant === 'split')).toBe(false);
   });
 

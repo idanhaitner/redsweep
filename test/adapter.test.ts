@@ -28,6 +28,13 @@ describe('adapters', () => {
     expect(customAdapter('{"q":{{prompt}}}', 'a').supportsHistory).toBe(false);
   });
 
+  it('supportsSession: simple yes, openai no, custom only with {{session}}', () => {
+    expect(presetAdapter('simple').supportsSession).toBe(true);
+    expect(presetAdapter('openai').supportsSession).toBe(false);
+    expect(customAdapter('{"q":{{prompt}},"s":{{session}}}', 'a').supportsSession).toBe(true);
+    expect(customAdapter('{"q":{{prompt}}}', 'a').supportsSession).toBe(false);
+  });
+
   it('custom adapter rejects bad templates', () => {
     expect(() => customAdapter('{"q":"x"}', 'a')).toThrow(UsageError);
     expect(() => customAdapter('{"q":"Q: {{prompt}}"}', 'a')).toThrow(UsageError);
