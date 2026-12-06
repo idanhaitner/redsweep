@@ -106,9 +106,10 @@ function manualFinding(f: ManualFinding): ReportFinding {
 function comparisonView(c: Comparison): NonNullable<ReportModel['comparison']> {
   const { fixed, open, new: added } = c.summary;
   const date = formatDate(c.previousStartedAt);
-  const tail = `${added > 0 ? `, ${added} new` : ''}.`;
+  const nr = [...c.checks, ...c.manual].filter((x) => x.status === 'not-retested').length;
+  const tail = `${added > 0 ? `, ${added} new` : ''}${nr > 0 ? `, ${nr} not re-tested` : ''}.`;
   const since = [
-    ...c.checks.filter((x) => x.status === 'fixed').map((x) => ({ title: short(x.title, 200), status: 'fixed' as const })),
+    ...c.checks.filter((x) => x.status === 'fixed' || x.status === 'not-retested').map((x) => ({ title: short(x.title, 200), status: x.status as 'fixed' | 'not-retested' })),
     ...c.manual.filter((x) => x.status === 'fixed' || x.status === 'not-retested').map((x) => ({ title: short(x.title, 200), status: x.status as 'fixed' | 'not-retested' })),
   ];
   return {

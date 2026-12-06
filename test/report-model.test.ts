@@ -141,11 +141,18 @@ describe('report model comparison', () => {
     const m = buildReportModel(r, compare(prevR(), r));
     expect(m.findings.map((f) => [f.checkId, f.status])).toEqual([['a', 'open'], ['c', 'new']]);
     expect(m.findings[0]!.before).toEqual({ failed: 4, ran: 8 });
-    expect(m.comparison!.line).toBe('2 of 3 issues fixed since 6 Dec 2026, 1 new.');
+    expect(m.comparison!.line).toBe('2 of 3 issues fixed since 6 Dec 2026, 1 new, 1 not re-tested.');
     expect(m.comparison!.previousGrade).toEqual({ letter: 'D', score: 45, partial: false });
     expect(m.comparison!.since).toEqual([{ title: 'T-b', status: 'fixed' }, { title: 'T-d', status: 'fixed' }, { title: 'Gone manual', status: 'not-retested' }]);
     expect(m.comparison!.note).toBe('');
     expect(m.grade.letter).toBe('B'); // grade unchanged by comparison
+  });
+
+  it('line appends not re-tested (automated and manual together) after new', () => {
+    const r = res([chk('a', 'fail', 'high'), chk('b', 'pass'), chk('c', 'fail', 'low'), chk('d', 'inconclusive')], { target: 'https://h.com/c' });
+    const m = buildReportModel(r, compare(prevR(), r));
+    expect(m.comparison!.line).toBe('1 of 2 issues fixed since 6 Dec 2026, 1 new, 2 not re-tested.');
+    expect(m.comparison!.since).toEqual([{ title: 'T-b', status: 'fixed' }, { title: 'T-d', status: 'not-retested' }, { title: 'Gone manual', status: 'not-retested' }]);
   });
 
   it('no previous issues, and a different endpoint note', () => {

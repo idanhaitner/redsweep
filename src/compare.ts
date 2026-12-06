@@ -82,7 +82,7 @@ export interface Comparison {
   previousStartedAt: string;
   previousGrade: Grade;
   sameTarget: boolean;
-  checks: { checkId: string; title: string; status: 'fixed' | 'open' | 'new' | 'passing'; before?: HitRate; after?: HitRate }[];
+  checks: { checkId: string; title: string; status: 'fixed' | 'open' | 'new' | 'passing' | 'not-retested'; before?: HitRate; after?: HitRate }[];
   manual: { id: string; title: string; status: 'fixed' | 'open' | 'new' | 'not-retested' }[];
   summary: { fixed: number; open: number; new: number };
 }
@@ -95,10 +95,12 @@ export function compare(prev: PreviousReport, cur: ScanResult): Comparison {
   for (const c of cur.checks) {
     const p = before.get(c.checkId);
     const wasBad = p !== undefined && bads(p.outcome);
-    // shortcut: a check that was bad and is now inconclusive/skipped (or gone) is neither fixed nor open, so it is left out.
-    const status = bads(c.outcome) ? (wasBad ? 'open' : 'new') : c.outcome === 'pass' ? (wasBad ? 'fixed' : 'passing') : undefined;
+    // Bad before and now inconclusive/skipped: not re-tested, never fixed. Passing before and not run now: left out.
+    const status = bads(c.outcome) ? (wasBad ? 'open' : 'new') : c.outcome === 'pass' ? (wasBad ? 'fixed' : 'passing') : wasBad ? 'not-retested' : undefined;
     if (status) checks.push({ checkId: c.checkId, title: c.title, status, before: p?.hitRate, after: c.hitRate });
   }
+  const seen = new Set(cur.checks.map((c) => c.checkId));
+  for (const p of prev.checks) if (!seen.has(p.checkId) && bads(p.outcome)) checks.push({ checkId: p.checkId, title: p.title, status: 'not-retested', before: p.hitRate });
   const manual: Comparison['manual'] = [];
   const prevManual = new Map(prev.manualFindings.map((f) => [f.id, f]));
   for (const f of cur.manualFindings ?? []) manual.push({ id: f.id, title: f.title, status: prevManual.has(f.id) ? f.status : 'new' });

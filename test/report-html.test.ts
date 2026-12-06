@@ -195,7 +195,7 @@ describe('html report comparison', () => {
     expect(h).toContain('>Status</th>');
     expect(h).toContain('6/8 → 4/8');
     expect(h).toContain('Since the last test');
-    expect(h).toContain('1 of 2 issues fixed since 1 Nov 2026, 2 new.');
+    expect(h).toContain('1 of 2 issues fixed since 1 Nov 2026, 2 new, 1 not re-tested.');
     expect(h).toContain('Was D · 45');
     expect(h).toContain('Gone manual');
     expect(h).toContain('Not re-tested');

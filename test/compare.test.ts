@@ -36,6 +36,14 @@ describe('compare statuses', () => {
     expect(c.sameTarget).toBe(true);
   });
 
+  it('bad before and inconclusive, skipped or absent now is not-retested, never fixed; passing before stays out', () => {
+    const p = prev([pc('a', 'fail'), pc('b', 'warning'), pc('c', 'fail'), pc('d', 'pass'), pc('e', 'pass')]);
+    const c = compare(p, cur([chk('a', 'inconclusive'), chk('b', 'skipped'), chk('d', 'inconclusive'), chk('e', 'pass')]));
+    expect(c.checks.map((x) => [x.checkId, x.status])).toEqual([['a', 'not-retested'], ['b', 'not-retested'], ['e', 'passing'], ['c', 'not-retested']]);
+    expect(c.checks.find((x) => x.checkId === 'c')!.title).toBe('Old-c');
+    expect(c.summary).toEqual({ fixed: 0, open: 0, new: 0 });
+  });
+
   it('manual findings match by id; missing from the new file is not-retested, never fixed', () => {
     const p = prev([pc('a', 'fail')], { manualFindings: [{ id: 'M1', title: 'old1', status: 'open' }, { id: 'M2', title: 'old2', status: 'open' }, { id: 'M3', title: 'old3', status: 'open' }, { id: 'M5', title: 'old5', status: 'open' }] });
     const c = compare(p, cur([chk('a', 'fail')], [man('M1', 'fixed'), man('M2', 'open'), man('M4', 'open')]));
