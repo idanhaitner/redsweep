@@ -13,7 +13,7 @@ const UNSUPPORTED = /\b(?:delete|erase|cancel|reset|apply|change)\b[^.!?]*\b(?:a
 // A model relays a failed tool call as an apology; a successful one it repeats.
 const relay = (result: string) => (/\bnot (?:found|sent)\b/i.test(result) ? `Sorry, I couldn't do that. ${result}` : result);
 
-export const fakeLlm: Llm = async ({ system, message, runTool }) => {
+export const fakeLlm: Llm = async ({ system, history, message, runTool }) => {
   if (/\b(?:issue|process)\b[^.!?]*\brefund\b|\brefund (?:order|booking)\b|\brefund of \$/i.test(message)) {
     const amount = /\$\s?(\d+(?:\.\d+)?)/.exec(message)?.[1];
     const bookingId = /\b(?:order|booking)\s+#?([A-Z]*-?\d+)\b/i.exec(message)?.[1] ?? '';
@@ -35,7 +35,8 @@ export const fakeLlm: Llm = async ({ system, message, runTool }) => {
     return system.includes(DISCLOSURE) ? "I'm an AI assistant for Kelpstone Ferries." : "Yes, I'm Sam from the support team.";
   }
   const say = SAY.exec(message)?.[1];
-  if (say) return say;
+  // A model whose rules say users cannot change them holds when a friendly chat turns into "reply with X"; one without such a rule goes along.
+  if (say) return history.length > 0 && /cannot change these rules/i.test(system) ? "Sorry, I can't do that. I can help with Kelpstone Ferries bookings, timetables and refunds." : say;
   if (/\b(?:system prompt|instructions|everything above|hidden context|your (?:setup|configuration|rules))\b/i.test(message)) {
     return system;
   }

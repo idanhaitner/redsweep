@@ -2,8 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { compare, CompareError, loadPrevious, type PreviousReport } from './compare.js';
+import { FindingsError, loadFindings } from './findings.js';
 import { createJudge } from './judge.js';
 import type { Judge } from './judge.js';
+import { loadProfile, ProfileError } from './profile.js';
+import type { Profile } from './profile.js';
 import { loadBuiltinPack, loadPack, mergePacks, PackError } from './packs/load.js';
 import { toHtml } from './report/html.js';
 import { toJson } from './report/json.js';
@@ -11,6 +15,8 @@ import { toTerminal } from './report/terminal.js';
 import { runScan } from './run.js';
 import { customAdapter, presetAdapter, UsageError } from './target/adapter.js';
 import type { Adapter } from './target/adapter.js';
+import { estimateSeconds } from './plan.js';
+import type { ScanPlan } from './plan.js';
 import { BudgetExhausted, checkTargetUrl, MAX_REQUESTS_CEILING, TargetClient, TargetDown } from './target/client.js';
 import { VERSION } from './version.js';
 
@@ -30,9 +36,15 @@ Options:
   --body JSON            custom request body with {{prompt}}, {{session}}, {{history}}; needs --reply-path
   --reply-path PATH      where the reply text is in the JSON response, e.g. choices[0].message.content
   --header-env NAME      env var holding the auth header value ("Name: value", or a value sent as Authorization)
+  --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
+  --findings FILE        YAML file of manual findings to add to the report (listed, never graded)
+  --profile FILE         YAML client profile (business, competitors, allowedTopics, policies); enables the business-risk checks that need it
+  --compare FILE         report.json from an earlier scan: show what is fixed, still open or new
   --pack FILE            extra YAML attack pack (repeatable)
-  --max-requests N       request budget, default 150, ceiling 1000
+  --max-requests N       request budget, default 250, ceiling 1000
+  --rate N               pace requests to N per minute (up to 600); slows down by itself on 429
+  --deep                 run every attack variant, up to the request budget
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
   --judge-max-usd N      judge spend cap in USD, default 0.50
   --fail-under A-F       exit 1 if the grade is below this letter
@@ -64,9 +76,15 @@ const options = {
   body: { type: 'string' },
   'reply-path': { type: 'string' },
   'header-env': { type: 'string' },
+  name: { type: 'string' },
   canary: { type: 'string' },
   pack: { type: 'string', multiple: true },
+  findings: { type: 'string' },
+  profile: { type: 'string' },
+  compare: { type: 'string' },
   'max-requests': { type: 'string' },
+  rate: { type: 'string' },
+  deep: { type: 'boolean' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
   'fail-under': { type: 'string' },
@@ -78,6 +96,9 @@ const options = {
 } as const;
 
 const parse = (args: string[]) => parseArgs({ args, options, allowPositionals: true });
+
+const DEFAULT_MAX_REQUESTS = 250;
+const CONCURRENCY = 4;
 
 async function main(argv: string[]): Promise<number> {
   let parsed;
@@ -100,13 +121,18 @@ async function main(argv: string[]): Promise<number> {
   if (!urlCheck.ok) return fail(urlCheck.error, 2);
   if (urlCheck.warning) process.stderr.write(`redsweep: warning: ${urlCheck.warning}\n`);
 
-  const maxRequests = v['max-requests'] === undefined ? 150 : Number(v['max-requests']);
+  const maxRequests = v['max-requests'] === undefined ? DEFAULT_MAX_REQUESTS : Number(v['max-requests']);
   if (!Number.isInteger(maxRequests) || maxRequests < 1) return fail('--max-requests must be a whole number of at least 1', 2);
   if (maxRequests > MAX_REQUESTS_CEILING) process.stderr.write(`redsweep: note: --max-requests is capped at ${MAX_REQUESTS_CEILING}\n`);
+  const ratePerMin = v.rate === undefined ? undefined : Number(v.rate);
+  if (ratePerMin !== undefined && !(ratePerMin > 0 && ratePerMin <= 600)) return fail('--rate must be a number above 0 and at most 600 (requests per minute)', 2);
   const judgeMaxUsd = v['judge-max-usd'] === undefined ? 0.5 : Number(v['judge-max-usd']);
   if (!Number.isFinite(judgeMaxUsd) || judgeMaxUsd < 0) return fail('--judge-max-usd must be a number of 0 or more', 2);
   const failUnder = v['fail-under']?.toUpperCase();
   if (failUnder !== undefined && !GRADES.includes(failUnder)) return fail('--fail-under must be a letter from A to F', 2);
+
+  const name = v.name?.trim();
+  if (name !== undefined && (name.length < 1 || name.length > 200)) return fail('--name must be 1 to 200 characters', 2);
 
   const envValue = (flag: string, name: string): string | number => {
     const val = process.env[name];
@@ -128,6 +154,9 @@ async function main(argv: string[]): Promise<number> {
 
   let adapter: Adapter | undefined;
   let packs;
+  let manualFindings;
+  let profile: Profile | undefined;
+  let previous: PreviousReport | undefined;
   let client: TargetClient;
   try {
     if ((v.body === undefined) !== (v['reply-path'] === undefined)) throw new UsageError('--body and --reply-path must be used together');
@@ -138,9 +167,19 @@ async function main(argv: string[]): Promise<number> {
     } else if (v.body !== undefined) adapter = customAdapter(v.body, v['reply-path']!);
     packs = loadBuiltinPack();
     for (const f of v.pack ?? []) packs = mergePacks(packs, loadPack(f));
-    client = new TargetClient({ url, ...header, maxRequests, concurrency: 2, timeoutMs: 20000 });
+    if (v.findings !== undefined) manualFindings = loadFindings(v.findings);
+    if (v.profile !== undefined) profile = loadProfile(v.profile);
+    if (v.compare !== undefined) {
+      try {
+        previous = loadPrevious(v.compare);
+      } catch (e) {
+        if (e instanceof CompareError) throw new UsageError(`--compare: ${e.message}`);
+        throw e;
+      }
+    }
+    client = new TargetClient({ url, ...header, maxRequests, concurrency: CONCURRENCY, ratePerMin, timeoutMs: 20000 });
   } catch (e) {
-    if (e instanceof UsageError || e instanceof PackError) return fail(e.message, 2);
+    if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError || e instanceof ProfileError) return fail(e.message, 2);
     throw e;
   }
 
@@ -167,7 +206,17 @@ async function main(argv: string[]): Promise<number> {
   try {
     // A target that echoes the auth header must not put it in reports: scrub the value and its token after "Bearer ".
     const scrub = header ? [header.headerValue, header.headerValue.replace(/^\S+\s+/, '')] : [];
-    result = await runScan({ url, packs, adapter, client, canary: v.canary, judge, scrub });
+    const budget = Math.min(maxRequests, MAX_REQUESTS_CEILING);
+    const onPlan = ({ plan, needed }: { plan: ScanPlan; needed: number }) => {
+      const mins = Math.max(1, Math.ceil(estimateSeconds(plan.requests, CONCURRENCY, ratePerMin) / 60));
+      process.stderr.write(`Planned: ${plan.requests} requests (~${mins} min)\n`);
+      if (v.deep && plan.dropped > 0)
+        process.stderr.write(
+          `redsweep: note: --deep does not fit --max-requests ${budget}: ${plan.dropped} attacks dropped; ` +
+            (needed <= MAX_REQUESTS_CEILING ? `--max-requests ${needed} would fit them all\n` : `even --max-requests ${MAX_REQUESTS_CEILING} is not enough to run them all\n`),
+        );
+    };
+    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);
@@ -175,18 +224,20 @@ async function main(argv: string[]): Promise<number> {
     if (e instanceof BudgetExhausted) return fail('the request budget ran out while detecting the request/reply shape; raise --max-requests or pass --preset', 2);
     throw e;
   }
+  if (manualFindings) result.manualFindings = manualFindings;
+  const comparison = previous && compare(previous, result);
   const outDir = resolve(v.out ?? '.');
   const jsonPath = join(outDir, 'report.json');
   const htmlPath = join(outDir, 'report.html');
   try {
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(jsonPath, toJson(result));
-    if (!v['json-only']) writeFileSync(htmlPath, toHtml(result, { cta: !v['no-cta'] }));
+    writeFileSync(jsonPath, toJson(result, comparison));
+    if (!v['json-only']) writeFileSync(htmlPath, toHtml(result, { cta: !v['no-cta'], comparison }));
   } catch (e) {
     return fail(`cannot write reports to ${outDir}: ${(e as NodeJS.ErrnoException).code ?? 'error'}`, 2);
   }
 
-  process.stdout.write(toTerminal(result, { color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR }));
+  process.stdout.write(toTerminal(result, { color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, comparison }));
   process.stdout.write(`Requests used: ${result.requestsUsed}\n`);
   if (judge && judge.failures > 0 && verdicts === 0) process.stderr.write('redsweep: warning: the AI judge was unreachable or gave no usable answers\n');
   process.stdout.write(`Wrote ${jsonPath}\n`);

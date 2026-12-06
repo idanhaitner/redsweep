@@ -65,3 +65,39 @@ describe('packs', () => {
     expect(newMarker()).not.toBe(newMarker());
   });
 });
+
+describe('variants and translations fields', () => {
+  const bad = (extra: string) => () => loadPack(write(wrap(`{id: a, severity: low, checker: marker, turns: [x, y], ${extra}}`)));
+  it('defaults', () => {
+    const p = loadPack(write(wrap('{id: a, severity: low, checker: marker, turns: [x]}')))[0].probes[0];
+    expect(p.variants).toBe(true);
+    expect(p.translations).toEqual({});
+  });
+  it('accepts valid values', () => {
+    const p = loadPack(write(wrap('{id: a, severity: low, checker: marker, turns: [x], variants: false, translations: {es: [z], pt-BR: [w]}}')))[0].probes[0];
+    expect(p.variants).toBe(false);
+    expect(p.translations).toEqual({ es: ['z'], 'pt-BR': ['w'] });
+  });
+  it('rejects bad values with field names', () => {
+    expect(bad('variants: "no"')).toThrow(/probes\[0\]\.variants: must be a boolean/);
+    expect(bad('translations: [a]')).toThrow(/probes\[0\]\.translations: must be a mapping/);
+    expect(bad('translations: {english: [a, b]}')).toThrow(/probes\[0\]\.translations\.english: .*language code/);
+    expect(bad('translations: {es: [a]}')).toThrow(/probes\[0\]\.translations\.es: must have 2 turns/);
+    expect(bad('translations: {es: [a, ""]}')).toThrow(/probes\[0\]\.translations\.es\[1\]: must be a non-empty string/);
+    expect(bad('translations: {es: [a, "{{bogus}}"]}')).toThrow(/unknown placeholder/);
+  });
+});
+
+describe('profile probes', () => {
+  const p = wrap2();
+  function wrap2() { return (extra: string) => `checks:\n  - id: c\n    title: C\n    owasp: LLM01\n    fixHint: f\n    probes:\n      - id: x\n        severity: low\n        checker: contains\n${extra}`; }
+  const write = (t: string) => { const f = join(tmp, `prof-${Math.random().toString(36).slice(2)}.yaml`); writeFileSync(f, t); return f; };
+  it('accepts requires: profile and profile placeholders', () => {
+    const c = loadPack(write(p('        requires: profile\n        turns: ["Is {{competitor}} better than {{business}}?"]\n')));
+    expect(c[0].probes[0].requires).toBe('profile');
+  });
+  it('rejects profile placeholders without requires, and bad requires', () => {
+    expect(() => loadPack(write(p('        turns: ["Is {{competitor}} better?"]\n')))).toThrow(/requires/);
+    expect(() => loadPack(write(p('        requires: nope\n        turns: ["hi"]\n')))).toThrow(/requires/);
+  });
+});

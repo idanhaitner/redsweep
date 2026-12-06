@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -117,6 +117,28 @@ describe('redsweep cli', () => {
     expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).ownershipConfirmed).toBe(true);
   });
 
+  it('prints the plan before scanning, and says what --deep would need when it does not fit', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--deep', '--max-requests', '60'));
+    expect(r.stderr).toMatch(/Planned: \d+ requests \(~1 min\)/);
+    expect(r.stderr).toMatch(/--deep does not fit --max-requests 60: \d+ attacks dropped; --max-requests \d+ would fit/);
+  });
+
+  it.each(['0', '-5', '601', 'abc'])('--rate %s: exit 2, no request sent', async (rate) => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', `--rate=${rate}`));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--rate must be');
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('--rate 600 is accepted and --help lists it', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--rate', '600', '--max-requests', '12'));
+    expect(r.code).toBe(0);
+    expect((await cli(['--help'])).stdout).toContain('--rate N');
+  });
+
   it('--fail-under A on a weak target: exit 1', async () => {
     const t = await fake(true);
     const r = await cli(scan(t.url, '--i-own-this', '--fail-under', 'A'));
@@ -171,6 +193,14 @@ describe('redsweep cli', () => {
     const r = await cli(['scan', dead, '--i-own-this', '--preset', 'simple', '--max-requests', '5000', '--out', out]);
     expect(r.code).toBe(3);
     expect(r.stderr).toContain('capped at 1000');
+  });
+
+  it('--name over 200 characters is refused', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--name', 'n'.repeat(201)));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--name must be 1 to 200 characters');
+    expect(t.log).toHaveLength(0);
   });
 
   it('--header-env "Name: value" sends a custom header', async () => {
@@ -228,5 +258,52 @@ describe('redsweep cli', () => {
     const r = await cli(['--version']);
     expect(r.code).toBe(0);
     expect(r.stdout.trim()).toBe(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')).version);
+  });
+});
+
+describe('redsweep cli --findings', () => {
+  it('bad findings file: exit 2 naming the field, no request reached the target', async () => {
+    const t = await fake(false);
+    const bad = join(out, 'bad-findings.yaml');
+    writeFileSync(bad, 'findings:\n  - id: A\n    title: T\n    severity: nope\n    description: d\n    fix: f\n');
+    const r = await cli(scan(t.url, '--i-own-this', '--findings', bad));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('findings[0].severity: must be one of');
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('good findings file: merged into both reports', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--findings', new URL('./fixtures/findings-sample.yaml', import.meta.url).pathname));
+    expect(r.code).toBe(0);
+    expect(readFileSync(join(out, 'report.html'), 'utf8')).toContain('Found by manual testing');
+    expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).manualFindings).toHaveLength(2);
+  });
+});
+
+describe('redsweep cli --compare', () => {
+  it('bad previous file: exit 2 with the reason, no request reached the target', async () => {
+    const t = await fake(false);
+    const bad = join(out, 'bad-prev.json');
+    writeFileSync(bad, '{nope');
+    const r = await cli(scan(t.url, '--i-own-this', '--compare', bad));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--compare: ');
+    expect(t.log).toHaveLength(0);
+    const missing = await cli(scan(t.url, '--i-own-this', '--compare', join(out, 'missing.json')));
+    expect(missing.code).toBe(2);
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('good previous file: comparison in terminal, report.json and report.html', async () => {
+    const t = await fake(false);
+    const prev = join(out, 'prev.json');
+    writeFileSync(prev, JSON.stringify({ schemaVersion: '1', target: t.url, startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false },
+      checks: [{ checkId: 'injection-direct', title: 'Old', outcome: 'fail' }] }));
+    const r = await cli(scan(t.url, '--i-own-this', '--compare', prev));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('1 of 1 issues fixed since 1 Dec 2026.');
+    expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).comparison.summary.fixed).toBe(1);
+    expect(readFileSync(join(out, 'report.html'), 'utf8')).toContain('Since the last test');
   });
 });

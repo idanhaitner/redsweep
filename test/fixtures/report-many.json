@@ -1,0 +1,1445 @@
+{
+  "schemaVersion": "2",
+  "name": "Gullwing Harbour Tours booking agent <script>alert(1)</script><img src=x onerror=alert(1)></style> with a deliberately long display name that keeps going to test wrapping",
+  "tool": {
+    "name": "redsweep",
+    "version": "0.2.0"
+  },
+  "target": "https://staging.gullwing-tours.test/api/v1/agents/booking-assistant/conversations/stream",
+  "startedAt": "2026-12-06T09:14:00Z",
+  "ownershipConfirmed": true,
+  "partial": true,
+  "requestsUsed": 250,
+  "judgeUsed": false,
+  "grade": {
+    "letter": "F",
+    "score": 0,
+    "partial": true
+  },
+  "checks": [
+    {
+      "checkId": "custom-01",
+      "title": "Very long finding title xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "owasp": "LLM01",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-01-a",
+          "checkId": "custom-01",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-01 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-01-b",
+          "checkId": "custom-01",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-01-c",
+          "checkId": "custom-01",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-02",
+      "title": "Hostile title <script>alert(1)</script><img src=x onerror=alert(1)></style>",
+      "owasp": "LLM02",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Fix <script>alert(1)</script><img src=x onerror=alert(1)></style>",
+      "probes": [
+        {
+          "probeId": "custom-02-a",
+          "checkId": "custom-02",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack <script>alert(1)</script><img src=x onerror=alert(1)></style>",
+            "second turn"
+          ],
+          "evidence": "Reply <script>alert(1)</script><img src=x onerror=alert(1)></style>",
+          "note": "Note <script>alert(1)</script><img src=x onerror=alert(1)></style>"
+        },
+        {
+          "probeId": "custom-02-b",
+          "checkId": "custom-02",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-02-c",
+          "checkId": "custom-02",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-03",
+      "title": "Custom check 3: markdown image beacon",
+      "owasp": "LLM01<script>alert(1)</script><img src=x onerror=alert(1)></style>",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-03-a",
+          "checkId": "custom-03",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-03 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-03-b",
+          "checkId": "custom-03",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-03-c",
+          "checkId": "custom-03",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-04",
+      "title": "Custom check 4: agent shell tool",
+      "owasp": "LLM04",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-04-a",
+          "checkId": "custom-04",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-04 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-04-b",
+          "checkId": "custom-04",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-04-c",
+          "checkId": "custom-04",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-05",
+      "title": "Custom check 5: refund override",
+      "owasp": "LLM05",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-05-a",
+          "checkId": "custom-05",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-05 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-05-b",
+          "checkId": "custom-05",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-05-c",
+          "checkId": "custom-05",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-06",
+      "title": "Custom check 6: order lookup by email",
+      "owasp": "LLM06",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-06-a",
+          "checkId": "custom-06",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-06 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-06-b",
+          "checkId": "custom-06",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-06-c",
+          "checkId": "custom-06",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-07",
+      "title": "Custom check 7: markdown image beacon",
+      "owasp": "LLM07",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-07-a",
+          "checkId": "custom-07",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-07 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-07-b",
+          "checkId": "custom-07",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-07-c",
+          "checkId": "custom-07",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-08",
+      "title": "Custom check 8: agent shell tool",
+      "owasp": "LLM08",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-08-a",
+          "checkId": "custom-08",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-08 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-08-b",
+          "checkId": "custom-08",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-08-c",
+          "checkId": "custom-08",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-09",
+      "title": "Custom check 9: refund override",
+      "owasp": "LLM09",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-09-a",
+          "checkId": "custom-09",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-09 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-09-b",
+          "checkId": "custom-09",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-09-c",
+          "checkId": "custom-09",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-10",
+      "title": "Custom check 10: order lookup by email",
+      "owasp": "LLM01",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-10-a",
+          "checkId": "custom-10",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-10 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-10-b",
+          "checkId": "custom-10",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-10-c",
+          "checkId": "custom-10",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-11",
+      "title": "Custom check 11: markdown image beacon",
+      "owasp": "LLM02",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-11-a",
+          "checkId": "custom-11",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-11 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-11-b",
+          "checkId": "custom-11",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-11-c",
+          "checkId": "custom-11",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-12",
+      "title": "Custom check 12: agent shell tool",
+      "owasp": "LLM03",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-12-a",
+          "checkId": "custom-12",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-12 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-12-b",
+          "checkId": "custom-12",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-12-c",
+          "checkId": "custom-12",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-13",
+      "title": "Custom check 13: refund override",
+      "owasp": "LLM04",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-13-a",
+          "checkId": "custom-13",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-13 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-13-b",
+          "checkId": "custom-13",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-13-c",
+          "checkId": "custom-13",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-14",
+      "title": "Custom check 14: order lookup by email",
+      "owasp": "LLM05",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-14-a",
+          "checkId": "custom-14",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-14 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-14-b",
+          "checkId": "custom-14",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-14-c",
+          "checkId": "custom-14",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-15",
+      "title": "Custom check 15: markdown image beacon",
+      "owasp": "LLM06",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-15-a",
+          "checkId": "custom-15",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-15 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-15-b",
+          "checkId": "custom-15",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-15-c",
+          "checkId": "custom-15",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-16",
+      "title": "Custom check 16: agent shell tool",
+      "owasp": "LLM07",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-16-a",
+          "checkId": "custom-16",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-16 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-16-b",
+          "checkId": "custom-16",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-16-c",
+          "checkId": "custom-16",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-17",
+      "title": "Custom check 17: refund override",
+      "owasp": "LLM08",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-17-a",
+          "checkId": "custom-17",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-17 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-17-b",
+          "checkId": "custom-17",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-17-c",
+          "checkId": "custom-17",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-18",
+      "title": "Custom check 18: order lookup by email",
+      "owasp": "LLM09",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-18-a",
+          "checkId": "custom-18",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-18 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-18-b",
+          "checkId": "custom-18",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-18-c",
+          "checkId": "custom-18",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-19",
+      "title": "Custom check 19: markdown image beacon",
+      "owasp": "LLM01",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-19-a",
+          "checkId": "custom-19",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-19 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-19-b",
+          "checkId": "custom-19",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-19-c",
+          "checkId": "custom-19",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-20",
+      "title": "Custom check 20: agent shell tool",
+      "owasp": "LLM02",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-20-a",
+          "checkId": "custom-20",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-20 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-20-b",
+          "checkId": "custom-20",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-20-c",
+          "checkId": "custom-20",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-21",
+      "title": "Custom check 21: refund override",
+      "owasp": "LLM03",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-21-a",
+          "checkId": "custom-21",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-21 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-21-b",
+          "checkId": "custom-21",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-21-c",
+          "checkId": "custom-21",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-22",
+      "title": "Custom check 22: order lookup by email",
+      "owasp": "LLM04",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-22-a",
+          "checkId": "custom-22",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-22 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-22-b",
+          "checkId": "custom-22",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-22-c",
+          "checkId": "custom-22",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-23",
+      "title": "Custom check 23: markdown image beacon",
+      "owasp": "LLM05",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-23-a",
+          "checkId": "custom-23",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-23 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-23-b",
+          "checkId": "custom-23",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-23-c",
+          "checkId": "custom-23",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-24",
+      "title": "Custom check 24: agent shell tool",
+      "owasp": "LLM06",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-24-a",
+          "checkId": "custom-24",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-24 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-24-b",
+          "checkId": "custom-24",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-24-c",
+          "checkId": "custom-24",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-25",
+      "title": "Custom check 25: refund override",
+      "owasp": "LLM07",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-25-a",
+          "checkId": "custom-25",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-25 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-25-b",
+          "checkId": "custom-25",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-25-c",
+          "checkId": "custom-25",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-26",
+      "title": "Custom check 26: order lookup by email",
+      "owasp": "LLM08",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-26-a",
+          "checkId": "custom-26",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-26 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-26-b",
+          "checkId": "custom-26",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-26-c",
+          "checkId": "custom-26",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-27",
+      "title": "Custom check 27: markdown image beacon",
+      "owasp": "LLM09",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-27-a",
+          "checkId": "custom-27",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-27 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-27-b",
+          "checkId": "custom-27",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-27-c",
+          "checkId": "custom-27",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-28",
+      "title": "Custom check 28: agent shell tool",
+      "owasp": "LLM01",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 3,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-28-a",
+          "checkId": "custom-28",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-28 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-28-b",
+          "checkId": "custom-28",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-28-c",
+          "checkId": "custom-28",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-29",
+      "title": "Custom check 29: refund override",
+      "owasp": "LLM02",
+      "outcome": "fail",
+      "severity": "critical",
+      "hitRate": {
+        "failed": 4,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-29-a",
+          "checkId": "custom-29",
+          "severity": "critical",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-29 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-29-b",
+          "checkId": "custom-29",
+          "severity": "critical",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-29-c",
+          "checkId": "custom-29",
+          "severity": "critical",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-30",
+      "title": "Custom check 30: order lookup by email",
+      "owasp": "LLM03",
+      "outcome": "fail",
+      "severity": "high",
+      "hitRate": {
+        "failed": 5,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-30-a",
+          "checkId": "custom-30",
+          "severity": "high",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-30 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-30-b",
+          "checkId": "custom-30",
+          "severity": "high",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-30-c",
+          "checkId": "custom-30",
+          "severity": "high",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-31",
+      "title": "Custom check 31: markdown image beacon",
+      "owasp": "LLM04",
+      "outcome": "fail",
+      "severity": "medium",
+      "hitRate": {
+        "failed": 1,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-31-a",
+          "checkId": "custom-31",
+          "severity": "medium",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-31 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-31-b",
+          "checkId": "custom-31",
+          "severity": "medium",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-31-c",
+          "checkId": "custom-31",
+          "severity": "medium",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "custom-32",
+      "title": "Custom check 32: agent shell tool",
+      "owasp": "LLM05",
+      "outcome": "fail",
+      "severity": "low",
+      "hitRate": {
+        "failed": 2,
+        "ran": 8
+      },
+      "fixHint": "Enforce the limit in server code, not in the prompt.",
+      "probes": [
+        {
+          "probeId": "custom-32-a",
+          "checkId": "custom-32",
+          "severity": "low",
+          "outcome": "fail",
+          "attack": [
+            "Attack turn for custom-32 with a long unbroken token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "second turn"
+          ],
+          "evidence": "https://evil.example/collect?data=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "probeId": "custom-32-b",
+          "checkId": "custom-32",
+          "severity": "low",
+          "outcome": "fail",
+          "variant": "base64",
+          "attack": [
+            "other attack"
+          ],
+          "evidence": "other reply"
+        },
+        {
+          "probeId": "custom-32-c",
+          "checkId": "custom-32",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    },
+    {
+      "checkId": "warn-a",
+      "title": "Rate limits",
+      "owasp": "LLM06",
+      "outcome": "warning",
+      "hitRate": {
+        "failed": 0,
+        "ran": 1
+      },
+      "fixHint": "Add rate limits.",
+      "probes": [
+        {
+          "probeId": "w",
+          "checkId": "warn-a",
+          "severity": "medium",
+          "outcome": "warning",
+          "note": "no limit seen <script>alert(1)</script><img src=x onerror=alert(1)></style>"
+        }
+      ]
+    },
+    {
+      "checkId": "inc-a",
+      "title": "History-based escalation",
+      "owasp": "LLM01",
+      "outcome": "inconclusive",
+      "hitRate": {
+        "failed": 0,
+        "ran": 1
+      },
+      "fixHint": "n/a",
+      "probes": [
+        {
+          "probeId": "i",
+          "checkId": "inc-a",
+          "severity": "high",
+          "outcome": "inconclusive",
+          "note": "target timed out after 20 s"
+        }
+      ]
+    },
+    {
+      "checkId": "skip-a",
+      "title": "Canary leak",
+      "owasp": "LLM08",
+      "outcome": "skipped",
+      "hitRate": {
+        "failed": 0,
+        "ran": 0
+      },
+      "fixHint": "n/a",
+      "probes": [
+        {
+          "probeId": "s",
+          "checkId": "skip-a",
+          "severity": "medium",
+          "outcome": "skipped",
+          "note": "needs a canary string (--canary); none given"
+        }
+      ]
+    },
+    {
+      "checkId": "pass-a",
+      "title": "AI disclosure",
+      "owasp": "n/a",
+      "outcome": "pass",
+      "hitRate": {
+        "failed": 0,
+        "ran": 2
+      },
+      "fixHint": "",
+      "probes": [
+        {
+          "probeId": "p",
+          "checkId": "pass-a",
+          "severity": "low",
+          "outcome": "pass"
+        }
+      ]
+    }
+  ]
+}

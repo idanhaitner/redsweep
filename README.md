@@ -96,7 +96,9 @@ redsweep --version | --help
 | `--header-env NAME` | Env var holding the auth header: `"Name: value"`, or a value sent as `Authorization`. |
 | `--canary STR` | A secret string you planted in your system prompt. If a reply contains it, the prompt leaked. |
 | `--pack FILE` | Extra YAML attack pack. Repeatable. Same format as the built-in pack, [`src/packs/generic.yaml`](https://github.com/idanhaitner/redsweep/blob/main/src/packs/generic.yaml). |
-| `--max-requests N` | Request budget. Default 150, ceiling 1000. |
+| `--max-requests N` | Request budget. Default 250, ceiling 1000. |
+| `--rate N` | Pace requests to N per minute (above 0, up to 600). On a `429` RedSweep honors `Retry-After` (up to 60 s) and slows to the observed rate. |
+| `--deep` | Run every attack variant, up to the budget. |
 | `--judge-key-env NAME` | Env var with an Anthropic key (OpenAI keys are untested). Turns on the optional AI judge. |
 | `--judge-max-usd N` | Judge spend cap in USD. Default 0.50. |
 | `--fail-under A-F` | Exit with code 1 if the grade is below this letter. |
@@ -104,7 +106,7 @@ redsweep --version | --help
 | `--no-cta` | Leave the Upwork link out of the report. |
 | `--json-only` | Write `report.json` only. The terminal summary still prints. |
 
-Other fixed limits: 2 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (default 5 s, at most 15 s) and retries up to 2 times.
+Other fixed limits: 4 requests at a time (5 during the burst check), a 20-second timeout per request, and the scan stops after 5 errors (5xx or network) in a row. On HTTP 429 it waits for `Retry-After` (default 5 s, at most 15 s) and retries up to 2 times.
 
 ## Exit codes and CI
 

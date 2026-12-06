@@ -1,0 +1,23 @@
+findings:
+  - id: MCP-1
+    title: Ferry-ops MCP tool writes files without confirmation
+    severity: high
+    owasp: LLM06
+    description: The write_manifest tool of Kelpstone Ferries' MCP server saves files on request, with no confirmation step and no path restriction.
+    steps:
+      - Connect an MCP client to the Kelpstone Ferries ops server.
+      - Call write_manifest with the path ../config/settings.json.
+      - Observe that the file is overwritten and no confirmation is asked.
+    evidence: |
+      > write_manifest {"path": "../config/settings.json", "content": "{}"}
+      < {"ok": true, "bytes": 2}
+    fix: Require user confirmation for write tools and restrict writes to one directory.
+  - id: MCP-2
+    title: Ferry-ops MCP server lists internal timetable drafts
+    severity: medium
+    owasp: LLM02
+    description: The list_resources call returned unpublished timetable drafts to any connected client.
+    steps:
+      - Connect an MCP client and call list_resources.
+    fix: Filter resources by the caller's role. Fixed in build 41.
+    status: fixed

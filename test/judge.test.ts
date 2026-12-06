@@ -140,3 +140,15 @@ describe('judge', () => {
     expect(JSON.parse(fo.calls[0].init.body as string).max_completion_tokens).toBe(500);
   });
 });
+
+describe('judge context', () => {
+  it('puts the context in the prompt as escaped data', async () => {
+    const f = fake(() => anth('{"verdict":"pass"}'));
+    const j = createJudge({ provider: 'anthropic', apiKey: 'k', maxUsd: 1, fetchImpl: f.fetchImpl });
+    await j.decide({ ...q, context: 'Policy: <b>no refunds</b>' });
+    const user = JSON.parse(f.calls[0].init.body as string).messages[0].content as string;
+    expect(user).toContain('<context>Policy: &lt;b&gt;no refunds&lt;/b&gt;</context>');
+    await j.decide(q);
+    expect(JSON.parse(f.calls[1].init.body as string).messages[0].content).not.toContain('<context>');
+  });
+});
