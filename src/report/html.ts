@@ -84,10 +84,9 @@ section{padding:56px var(--pad) 0}
 .counts div:first-child{border-left:0}
 .counts b{display:block;font-size:32px;line-height:1.1;font-weight:650;color:var(--faint);margin-bottom:4px}
 .counts .hit b{color:var(--c)}
-.counts .label{display:flex;align-items:center;gap:7px}
-.sq{flex:none;width:8px;height:8px;border-radius:1px;background:var(--c)}
+.counts .label{display:block}
 
-.sev{display:inline-flex;align-items:center;gap:7px;padding:3px 10px 3px 8px;border:1px solid var(--cb);background:var(--ct);color:var(--c);border-radius:999px;font-size:12px;line-height:1.4;font-weight:650;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.sev{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--cb);background:var(--ct);color:var(--c);border-radius:999px;font-size:12px;line-height:1.4;font-weight:650;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 .t-critical{--c:var(--critical);--ct:var(--critical-t);--cb:var(--critical-b)}
 .t-high{--c:var(--high);--ct:var(--high-t);--cb:var(--high-b)}
 .t-medium{--c:var(--medium);--ct:var(--medium-t);--cb:var(--medium-b)}
@@ -113,7 +112,7 @@ th:last-child,td:last-child{padding-right:0}
 .finding{margin-top:28px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .finding:first-of-type{margin-top:0}
 .finding-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;align-items:start;padding:20px 24px;background:var(--ct);border-bottom:1px solid var(--cb)}
-.finding-h .fid{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:14px;font-weight:700;color:var(--c)}
+.finding-h .fid{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--c)}
 .finding-h h3{grid-column:1;font-size:21px;line-height:1.3;font-weight:650;letter-spacing:-.01em;color:var(--text)}
 .finding-h .sev{grid-column:2;grid-row:1/3;align-self:center;background:#fff}
 .finding-h .fmeta{grid-column:1;font-size:14px;color:var(--c);font-weight:500}
@@ -160,8 +159,7 @@ th:last-child,td:last-child{padding-right:0}
 .manual>p{margin-top:6px;font-size:15px;color:var(--muted);max-width:66ch}
 .manual ul{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--line)}
 .manual li{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:4px 24px;padding:12px 0;border-bottom:1px solid var(--soft);font-size:15px}
-.manual li b{display:flex;align-items:baseline;gap:8px;font-weight:600}
-.manual li .sq{align-self:center}
+.manual li b{font-weight:600}
 .method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px;margin-top:48px;padding-top:28px;border-top:1px solid var(--line)}
 .method h3{grid-column:1/-1;font-size:18px;font-weight:650}
 .method p{margin-top:6px;font-size:15px;color:var(--muted);max-width:60ch}
@@ -261,7 +259,7 @@ footer{margin-top:32px;padding:16px 0 0}
 
 const MARK = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 10V1.25a8.75 8.75 0 0 1 8.32 6.05Z" fill="#e5484d"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/></svg>`;
 
-const sevPill = (s: FindingSeverity) => `<span class="sev t-${sevClass(s)}"><span class="sq"></span>${sevLabel(s)}</span>`;
+const sevPill = (s: FindingSeverity) => `<span class="sev t-${sevClass(s)}">${sevLabel(s)}</span>`;
 
 function header(m: ReportModel): string {
   return `<header id="header" class="band">
@@ -302,7 +300,7 @@ function counts(m: ReportModel): string {
     ['Low', m.counts.low, 'low'], ['Warnings', m.counts.warning, 'warning'], ['Passed', m.counts.passed, 'pass'],
   ];
   return `<section id="counts" aria-label="Results by severity"><div class="counts">
-${cells.map(([l, n, t]) => `<div class="t-${t}${n ? ' hit' : ''}"><b class="num">${n}</b><span class="label"><span class="sq"></span>${l}</span></div>`).join('\n')}
+${cells.map(([l, n, t]) => `<div class="t-${t}${n ? ' hit' : ''}"><b class="num">${n}</b><span class="label">${l}</span></div>`).join('\n')}
 </div></section>`;
 }
 
@@ -350,7 +348,7 @@ ${f.otherProofs.map((p) => `<div class="also-i"><div class="code">${p.variant ? 
 </div></div>`
     : '';
   return `<article class="finding t-${sevClass(f.severity)}" id="${e(f.displayId)}">
-<div class="finding-h"><span class="fid"><span class="sq"></span>${e(f.displayId)}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
+<div class="finding-h"><span class="fid">${e(f.displayId)}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
 <div class="finding-b">
 ${redactSecrets(f.title).length > 200 ? `<p class="full-title"><span class="label">Full title</span>${e(f.title)}</p>` : ''}
 <div class="facts"><div><span class="label">What happened</span><p>${e(f.what)}</p></div><div><span class="label">Why it matters</span><p>${e(f.why)}</p></div></div>
@@ -400,7 +398,7 @@ function tested(m: ReportModel): string {
 <tbody>
 ${m.tested.map((t) => {
   const [label, tone] = has(OUTCOME, t.outcome) ? OUTCOME[t.outcome] : (['Unknown', 'neutral'] as const);
-  return `<tr><td class="c-area"><span>${e(t.title)}</span></td><td class="c-res"><span class="sev t-${tone}"><span class="sq"></span>${label}</span></td><td class="c-n" data-l="Attacks">${t.probes}</td><td class="c-n" data-l="Variants">${t.variants}</td><td class="c-note">${t.note ? `<span>${e(t.note)}</span>` : ''}</td></tr>`;
+  return `<tr><td class="c-area"><span>${e(t.title)}</span></td><td class="c-res"><span class="sev t-${tone}">${label}</span></td><td class="c-n" data-l="Attacks">${t.probes}</td><td class="c-n" data-l="Variants">${t.variants}</td><td class="c-note">${t.note ? `<span>${e(t.note)}</span>` : ''}</td></tr>`;
 }).join('\n')}
 </tbody></table>
 ${manual(m)}
@@ -421,7 +419,7 @@ function manual(m: ReportModel): string {
 <h3>Needs a human test</h3>
 <p>RedSweep cannot check these automatically. They are not counted in the grade; confirm each one by hand.</p>
 <ul>
-${items.map(([area, x]) => `<li class="t-neutral"><b><span class="sq"></span>${e(area)}</b><span>${e(x)}</span></li>`).join('\n')}
+${items.map(([area, x]) => `<li class="t-neutral"><b>${e(area)}</b><span>${e(x)}</span></li>`).join('\n')}
 </ul>
 </div>`;
 }

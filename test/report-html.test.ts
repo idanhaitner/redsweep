@@ -165,4 +165,14 @@ describe('html report', () => {
     expect(h).toContain('t-neutral');
     expect(h).toContain('Unknown');
   });
+
+  it('has no square marks', () => {
+    const withManual = load('weak');
+    withManual.manualFindings = [{ id: 'M-1', title: 't', severity: 'high', description: 'd', steps: [], fix: 'f', status: 'open' }];
+    for (const r of [load('weak'), load('allpass'), load('many'), withManual]) {
+      const h = toHtml(r, { cta: true });
+      expect(h).not.toContain('class="sq"');
+      expect(h).not.toMatch(/\.sq\b/);
+    }
+  });
 });
