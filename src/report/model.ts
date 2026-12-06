@@ -1,4 +1,4 @@
-import type { CheckResult, Grade, HitRate, Outcome, ScanResult, Severity } from '../types.js';
+import type { CheckResult, Grade, HitRate, ManualFinding, Outcome, ScanResult, Severity } from '../types.js';
 import { redactSecrets, safeTargetUrl, trimEvidence } from './redact.js';
 
 export const DEFAULT_WHY = 'This weakness can let an attacker misuse your assistant or reach data it should protect.';
@@ -30,6 +30,9 @@ export interface ReportFinding {
   proof?: Proof;
   otherProofs: Proof[];
   fix: string;
+  /** Manual findings only. */
+  steps?: string[];
+  evidence?: string;
   status?: 'new' | 'open' | 'fixed' | 'not-retested';
 }
 export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string; /** What a human must check by hand (needs-human probes). */ manual: string[] }
@@ -37,6 +40,8 @@ export interface ReportModel {
   name: string; target: string; date: string; version: string; requestsUsed: number;
   grade: Grade; partial: boolean; judgeUsed: boolean;
   summary: string[];
+  /** Set when manual findings exist, else empty. */
+  manualNote: string;
   counts: { critical: number; high: number; medium: number; low: number; warning: number; passed: number };
   findings: ReportFinding[];
   tested: TestedArea[];
@@ -80,19 +85,30 @@ function finding(c: CheckResult): ReportFinding {
   };
 }
 
+function manualFinding(f: ManualFinding): ReportFinding {
+  return {
+    displayId: clean(f.id), source: 'manual', title: clean(f.title), shortTitle: short(f.title, 200), severity: f.severity,
+    owasp: f.owasp === undefined ? undefined : clean(f.owasp), what: clean(f.description), why: '', otherProofs: [],
+    steps: f.steps.map(clean), evidence: f.evidence === undefined ? undefined : clean(f.evidence), fix: clean(f.fix), status: f.status,
+  };
+}
+
 export function buildReportModel(r: ScanResult): ReportModel {
-  const findings = r.checks
+  const auto = r.checks
     .filter((c) => c.outcome === 'fail' || c.outcome === 'warning')
     .map(finding)
     .map((f, i) => ({ f, i }))
     .sort((a, b) => RANK[a.f.severity] - RANK[b.f.severity] || a.i - b.i)
     .map(({ f }, i) => ({ ...f, displayId: `RS-${String(i + 1).padStart(2, '0')}` }));
+  const manualAll = (r.manualFindings ?? []).map(manualFinding);
+  // Manual findings follow automated ones of the same severity; the sort is stable.
+  const findings = [...auto, ...manualAll].sort((a, b) => RANK[a.severity] - RANK[b.severity]);
 
   const counts = { critical: 0, high: 0, medium: 0, low: 0, warning: 0, passed: 0 };
-  for (const f of findings) counts[f.severity]++;
+  for (const f of findings) if (f.status !== 'fixed') counts[f.severity]++;
   counts.passed = r.checks.filter((c) => c.outcome === 'pass').length;
 
-  const failed = findings.filter((f) => f.severity !== 'warning');
+  const failed = auto.filter((f) => f.severity !== 'warning');
   const total = r.checks.length;
   const summary: string[] = [];
   if (failed.length) {
@@ -120,6 +136,7 @@ export function buildReportModel(r: ScanResult): ReportModel {
     partial,
     judgeUsed: r.judgeUsed,
     summary,
+    manualNote: manualAll.length ? 'Manual findings are listed but do not change the grade.' : '',
     counts,
     findings,
     tested: r.checks.map((c) => ({

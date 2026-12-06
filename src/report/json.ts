@@ -34,6 +34,10 @@ export function toJson(r: ScanResult): string {
         variant: p.variant,
       })),
     })),
+    manualFindings: r.manualFindings?.map((f) => ({
+      id: clean(f.id)!, title: clean(f.title)!, severity: f.severity, owasp: clean(f.owasp), description: clean(f.description)!,
+      steps: f.steps.map((s) => clean(s)!), evidence: clean(f.evidence), fix: clean(f.fix)!, status: f.status,
+    })),
   };
   return JSON.stringify(out, null, 2) + '\n';
 }

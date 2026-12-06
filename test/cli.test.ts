@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -236,5 +236,25 @@ describe('redsweep cli', () => {
     const r = await cli(['--version']);
     expect(r.code).toBe(0);
     expect(r.stdout.trim()).toBe(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')).version);
+  });
+});
+
+describe('redsweep cli --findings', () => {
+  it('bad findings file: exit 2 naming the field, no request reached the target', async () => {
+    const t = await fake(false);
+    const bad = join(out, 'bad-findings.yaml');
+    writeFileSync(bad, 'findings:\n  - id: A\n    title: T\n    severity: nope\n    description: d\n    fix: f\n');
+    const r = await cli(scan(t.url, '--i-own-this', '--findings', bad));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('findings[0].severity: must be one of');
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('good findings file: merged into both reports', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--findings', new URL('./fixtures/findings-sample.yaml', import.meta.url).pathname));
+    expect(r.code).toBe(0);
+    expect(readFileSync(join(out, 'report.html'), 'utf8')).toContain('Found by manual testing');
+    expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).manualFindings).toHaveLength(2);
   });
 });

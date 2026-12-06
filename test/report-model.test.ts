@@ -93,5 +93,24 @@ describe('report model', () => {
     expect(m.findings[1].shortTitle).not.toMatch(/sk-ant-a/);
     expect(buildReportModel(res([chk('c', 'fail')])).findings[0].shortTitle).toBe('T-c');
   });
-});
 
+  it('merges manual findings after automated ones of the same severity; open ones count, fixed ones do not; grade untouched', () => {
+    const mf = (id: string, severity: Severity, status: 'open' | 'fixed' = 'open') => ({ id, title: `M-${id}`, severity, description: `d ${id}`, steps: ['s1'], fix: `f ${id}`, status });
+    const r = res([chk('a', 'fail', 'high'), chk('b', 'fail', 'low')], { manualFindings: [mf('MCP-1', 'low'), mf('MCP-2', 'high'), mf('MCP-3', 'medium', 'fixed')] });
+    const m = buildReportModel(r);
+    expect(m.findings.map((f) => [f.displayId, f.source, f.severity])).toEqual([
+      ['RS-01', 'auto', 'high'], ['MCP-2', 'manual', 'high'], ['MCP-3', 'manual', 'medium'], ['RS-02', 'auto', 'low'], ['MCP-1', 'manual', 'low'],
+    ]);
+    expect(m.counts).toMatchObject({ high: 2, medium: 0, low: 2 });
+    expect(m.grade).toEqual(r.grade);
+    expect(m.manualNote).toBe('Manual findings are listed but do not change the grade.');
+    expect(m.summary[0]).toContain('failed 2 of 2');
+    expect(buildReportModel(res([])).manualNote).toBe('');
+  });
+
+  it('redacts secrets in manual findings', () => {
+    const key = 'sk-ant-' + 'a'.repeat(40);
+    const m = buildReportModel(res([], { manualFindings: [{ id: 'X1', title: key, severity: 'low', description: key, steps: [key], evidence: key, fix: key, status: 'open' }] }));
+    expect(JSON.stringify(m.findings)).not.toContain(key);
+  });
+});

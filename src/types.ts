@@ -36,6 +36,18 @@ export interface Grade {
   partial: boolean;
 }
 
+export interface ManualFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  owasp?: string;
+  description: string;
+  steps: string[];
+  evidence?: string;
+  fix: string;
+  status: 'open' | 'fixed';
+}
+
 export interface ScanResult {
   schemaVersion: '2';
   name: string;
@@ -48,6 +60,8 @@ export interface ScanResult {
   judgeUsed: boolean;
   grade: Grade;
   checks: CheckResult[];
+  /** Findings the tester added by hand (--findings); never affect the grade. */
+  manualFindings?: ManualFinding[];
 }
 
 export interface RawReply {

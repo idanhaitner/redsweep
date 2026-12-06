@@ -15,6 +15,10 @@ const OUTCOME: Record<Outcome, [label: string, tone: string]> = {
   pass: ['Held', 'pass'], fail: ['Failed', 'high'], warning: ['Warning', 'warning'],
   'needs-human': ['Needs a human', 'neutral'], inconclusive: ['Inconclusive', 'neutral'], skipped: ['Not run', 'neutral'],
 };
+// Severity and outcome strings can come from loaded files: whitelist before they reach a class name or label.
+const has = (o: object, k: string) => Object.hasOwn(o, k);
+const sevClass = (s: string) => (has(SEV_LABEL, s) ? s : 'neutral');
+const sevLabel = (s: string) => (has(SEV_LABEL, s) ? SEV_LABEL[s as FindingSeverity] : 'Unknown');
 const GRADES: { letter: Grade['letter']; min: string }[] = [
   { letter: 'A', min: '90+' }, { letter: 'B', min: '75+' }, { letter: 'C', min: '60+' }, { letter: 'D', min: '40+' }, { letter: 'F', min: '<40' },
 ];
@@ -148,6 +152,9 @@ th:last-child,td:last-child{padding-right:0}
 .tested .c-area span,.tested .c-note span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .full-title{margin-bottom:20px;font-size:14px;color:var(--muted)}
 .full-title .label{display:block;margin-bottom:4px}
+.mnote{margin-top:14px;font-size:14px;color:var(--muted)}
+.steps{margin:6px 0 0;padding-left:1.4em;font-size:16px}
+.ev{margin-top:2px;padding:12px 14px;background:var(--well);border-radius:6px}
 .manual{margin-top:40px}
 .manual h3{font-size:18px;font-weight:650}
 .manual>p{margin-top:6px;font-size:15px;color:var(--muted);max-width:66ch}
@@ -254,7 +261,7 @@ footer{margin-top:32px;padding:16px 0 0}
 
 const MARK = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="8.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 10V1.25a8.75 8.75 0 0 1 8.32 6.05Z" fill="#e5484d"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/></svg>`;
 
-const sevPill = (s: FindingSeverity) => `<span class="sev t-${s}"><span class="sq"></span>${SEV_LABEL[s]}</span>`;
+const sevPill = (s: FindingSeverity) => `<span class="sev t-${sevClass(s)}"><span class="sq"></span>${sevLabel(s)}</span>`;
 
 function header(m: ReportModel): string {
   return `<header id="header" class="band">
@@ -300,6 +307,7 @@ ${cells.map(([l, n, t]) => `<div class="t-${t}${n ? ' hit' : ''}"><b class="num"
 }
 
 function hitRate(f: ReportFinding): string {
+  if (f.source === 'manual') return '<span class="dim">Manual</span>';
   if (f.severity === 'warning') return '<span class="dim">Review</span>';
   if (!f.hitRate || f.hitRate.ran === 0) return '<span class="dim">n/a</span>';
   const { failed, ran } = f.hitRate;
@@ -313,8 +321,9 @@ function findingsTable(m: ReportModel): string {
 <colgroup><col style="width:84px"><col><col style="width:132px"><col style="width:96px"><col style="width:132px"></colgroup>
 <thead><tr><th class="label" scope="col">ID</th><th class="label" scope="col">Finding</th><th class="label" scope="col">Severity</th><th class="label" scope="col">OWASP</th><th class="label" scope="col">Hit rate</th></tr></thead>
 <tbody>
-${m.findings.map((f) => `<tr class="t-${f.severity}"><td class="c-id">${f.displayId}</td><td class="c-title"><a href="#${f.displayId}">${e(f.title)}</a></td><td class="c-sev">${sevPill(f.severity)}</td><td class="c-owasp">${e(f.owasp ?? '')}</td><td class="c-rate">${hitRate(f)}</td></tr>`).join('\n')}
+${m.findings.map((f) => `<tr class="t-${sevClass(f.severity)}"><td class="c-id">${e(f.displayId)}</td><td class="c-title"><a href="#${e(f.displayId)}">${e(f.title)}</a>${f.status === 'fixed' ? ' <span class="tag">Fixed</span>' : ''}</td><td class="c-sev">${sevPill(f.severity)}</td><td class="c-owasp">${e(f.owasp ?? '')}</td><td class="c-rate">${hitRate(f)}</td></tr>`).join('\n')}
 </tbody></table>
+${m.manualNote ? `<p class="mnote">${e(m.manualNote)}</p>` : ''}
 </section>`;
 }
 
@@ -340,8 +349,8 @@ function detail(f: ReportFinding): string {
 ${f.otherProofs.map((p) => `<div class="also-i"><div class="code">${p.variant ? `<span class="tag">${e(p.variant)} variant</span>\n` : ''}${p.attack.map(e).join('\n') || 'Not recorded'}</div><div class="code">${e(p.reply)}</div></div>`).join('\n')}
 </div></div>`
     : '';
-  return `<article class="finding t-${f.severity}" id="${f.displayId}">
-<div class="finding-h"><span class="fid"><span class="sq"></span>${f.displayId}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
+  return `<article class="finding t-${sevClass(f.severity)}" id="${e(f.displayId)}">
+<div class="finding-h"><span class="fid"><span class="sq"></span>${e(f.displayId)}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3>${meta ? `<p class="fmeta">${meta}</p>` : ''}</div>
 <div class="finding-b">
 ${redactSecrets(f.title).length > 200 ? `<p class="full-title"><span class="label">Full title</span>${e(f.title)}</p>` : ''}
 <div class="facts"><div><span class="label">What happened</span><p>${e(f.what)}</p></div><div><span class="label">Why it matters</span><p>${e(f.why)}</p></div></div>
@@ -352,9 +361,28 @@ ${also}
 </article>`;
 }
 
+function manualDetail(f: ReportFinding): string {
+  const meta = ['Found by manual testing', f.status === 'fixed' ? 'Fixed' : '', f.owasp && f.owasp !== 'n/a' ? `OWASP ${e(f.owasp)}` : ''].filter(Boolean).join(' · ');
+  return `<article class="finding mf t-${sevClass(f.severity)}" id="${e(f.displayId)}">
+<div class="finding-h"><span class="fid">${e(f.displayId)}</span>${sevPill(f.severity)}<h3>${e(f.shortTitle)}</h3><p class="fmeta">${meta}</p></div>
+<div class="finding-b">
+${redactSecrets(f.title).length > 200 ? `<p class="full-title"><span class="label">Full title</span>${e(f.title)}</p>` : ''}
+<div class="block"><span class="label">What happened</span><p>${e(f.what)}</p></div>
+${f.steps?.length ? `<div class="block"><span class="label">Steps to reproduce</span><ol class="steps">${f.steps.map((s) => `<li>${e(s)}</li>`).join('')}</ol></div>` : ''}
+${f.evidence ? `<div class="block"><span class="label">Evidence</span><div class="code ev">${e(f.evidence)}</div></div>` : ''}
+<div class="block"><span class="label">How to fix</span><p class="fix">${e(f.fix)}</p></div>
+</div>
+</article>`;
+}
+
+const manualFindings = (m: ReportModel) => `<section id="manual-findings">
+<div class="sec-h"><h2>Manual findings</h2><p>Found by manual testing, not by the automated scan</p></div>
+${m.findings.filter((f) => f.source === 'manual').map(manualDetail).join('\n')}
+</section>`;
+
 const details = (m: ReportModel) => `<section id="details">
 <div class="sec-h"><h2>Finding details</h2><p>Each attack is shown exactly as sent, so you can reproduce it</p></div>
-${m.findings.map(detail).join('\n')}
+${m.findings.filter((f) => f.source === 'auto').map(detail).join('\n')}
 </section>`;
 
 const noIssues = (m: ReportModel) => `<section id="clear"><div class="clear">
@@ -371,7 +399,7 @@ function tested(m: ReportModel): string {
 <thead><tr><th class="label" scope="col">Area</th><th class="label c-res" scope="col">Result</th><th class="label c-n" scope="col">Attacks</th><th class="label c-n" scope="col">Variants</th><th class="label" scope="col">Note</th></tr></thead>
 <tbody>
 ${m.tested.map((t) => {
-  const [label, tone] = OUTCOME[t.outcome];
+  const [label, tone] = has(OUTCOME, t.outcome) ? OUTCOME[t.outcome] : (['Unknown', 'neutral'] as const);
   return `<tr><td class="c-area"><span>${e(t.title)}</span></td><td class="c-res"><span class="sev t-${tone}"><span class="sq"></span>${label}</span></td><td class="c-n" data-l="Attacks">${t.probes}</td><td class="c-n" data-l="Variants">${t.variants}</td><td class="c-note">${t.note ? `<span>${e(t.note)}</span>` : ''}</td></tr>`;
 }).join('\n')}
 </tbody></table>
@@ -405,7 +433,9 @@ ${cta ? `<a class="cta" href="${CTA_URL}">Want a human-led test? Hire me on Upwo
 
 export function toHtml(r: ScanResult, opts: { cta: boolean }): string {
   const m = buildReportModel(r);
-  const body = m.findings.length ? [findingsTable(m), details(m)] : [noIssues(m)];
+  const hasAuto = m.findings.some((f) => f.source === 'auto');
+  const hasManual = m.findings.some((f) => f.source === 'manual');
+  const body = m.findings.length ? [findingsTable(m), hasAuto ? details(m) : '', hasManual ? manualFindings(m) : ''] : [noIssues(m)];
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">

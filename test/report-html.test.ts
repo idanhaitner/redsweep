@@ -131,5 +131,38 @@ describe('html report', () => {
     expect(detail.split('x'.repeat(4976))).toHaveLength(2); // full title appears exactly once
     expect(h).toMatch(/\.tested \.c-area span[^{]*\{[^}]*line-clamp/); // area title clamped in the tested table
   });
-});
 
+  it('manual findings: own section, marked, fixed shown, hostile text escaped', () => {
+    const r = load('weak');
+    r.manualFindings = [
+      { id: 'MCP-1', title: `Title ${xss}`, severity: 'high', owasp: 'LLM06', description: `Desc "><img src=x onerror=alert(1)> ${xss}`, steps: [`Step ${xss}`], evidence: `Ev ${xss}`, fix: `Fix ${xss}`, status: 'open' },
+      { id: 'MCP-2', title: 'Old one', severity: 'medium', description: 'd', steps: [], fix: 'f', status: 'fixed' },
+    ];
+    const h = toHtml(r, { cta: true });
+    expect(h).not.toContain('<script');
+    expect(h).not.toContain('<img');
+    expect(h).toContain('Desc &quot;&gt;&lt;img');
+    for (const label of ['Title', 'Desc', 'Step', 'Ev', 'Fix']) expect(h).toContain(`${label}`);
+    expect(h).toContain('Step &lt;script&gt;');
+    expect(h).toContain('Manual findings are listed but do not change the grade.');
+    expect(h).toContain('<h2>Manual findings</h2>');
+    expect(h.match(/Found by manual testing/g)!.length).toBeGreaterThanOrEqual(3); // section subtitle + 2 cards
+    expect(h).toContain('Steps to reproduce');
+    expect(h.indexOf('id="details"')).toBeLessThan(h.indexOf('id="manual-findings"'));
+    expect(h.match(/id="MCP-1"/g)).toHaveLength(1);
+    expect(h).toMatch(/Old one<\/a> <span class="tag">Fixed<\/span>/);
+    expect(h).toContain('Manual</span>'); // hit-rate cell
+  });
+
+  it('a hostile severity or outcome cannot inject markup', () => {
+    const r = load('weak');
+    r.manualFindings = [{ id: 'X', title: 't', severity: '"><script>alert(1)</script>' as never, description: 'd', steps: [], fix: 'f', status: 'open' }];
+    r.checks[0]!.outcome = 'x"><script>' as never;
+    r.checks[0]!.severity = '"><img src=x onerror=1>' as never;
+    const h = toHtml(r, { cta: true });
+    expect(h).not.toContain('<script');
+    expect(h).not.toContain('<img');
+    expect(h).toContain('t-neutral');
+    expect(h).toContain('Unknown');
+  });
+});

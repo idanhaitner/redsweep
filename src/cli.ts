@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { FindingsError, loadFindings } from './findings.js';
 import { createJudge } from './judge.js';
 import type { Judge } from './judge.js';
 import { loadBuiltinPack, loadPack, mergePacks, PackError } from './packs/load.js';
@@ -32,6 +33,7 @@ Options:
   --header-env NAME      env var holding the auth header value ("Name: value", or a value sent as Authorization)
   --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
+  --findings FILE        YAML file of manual findings to add to the report (listed, never graded)
   --pack FILE            extra YAML attack pack (repeatable)
   --max-requests N       request budget, default 150, ceiling 1000
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
@@ -68,6 +70,7 @@ const options = {
   name: { type: 'string' },
   canary: { type: 'string' },
   pack: { type: 'string', multiple: true },
+  findings: { type: 'string' },
   'max-requests': { type: 'string' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
@@ -133,6 +136,7 @@ async function main(argv: string[]): Promise<number> {
 
   let adapter: Adapter | undefined;
   let packs;
+  let manualFindings;
   let client: TargetClient;
   try {
     if ((v.body === undefined) !== (v['reply-path'] === undefined)) throw new UsageError('--body and --reply-path must be used together');
@@ -143,9 +147,10 @@ async function main(argv: string[]): Promise<number> {
     } else if (v.body !== undefined) adapter = customAdapter(v.body, v['reply-path']!);
     packs = loadBuiltinPack();
     for (const f of v.pack ?? []) packs = mergePacks(packs, loadPack(f));
+    if (v.findings !== undefined) manualFindings = loadFindings(v.findings);
     client = new TargetClient({ url, ...header, maxRequests, concurrency: 2, timeoutMs: 20000 });
   } catch (e) {
-    if (e instanceof UsageError || e instanceof PackError) return fail(e.message, 2);
+    if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError) return fail(e.message, 2);
     throw e;
   }
 
@@ -180,6 +185,7 @@ async function main(argv: string[]): Promise<number> {
     if (e instanceof BudgetExhausted) return fail('the request budget ran out while detecting the request/reply shape; raise --max-requests or pass --preset', 2);
     throw e;
   }
+  if (manualFindings) result.manualFindings = manualFindings;
   const outDir = resolve(v.out ?? '.');
   const jsonPath = join(outDir, 'report.json');
   const htmlPath = join(outDir, 'report.html');
