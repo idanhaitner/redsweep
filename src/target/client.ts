@@ -104,12 +104,14 @@ export class TargetClient {
         if (this.shared.used >= this.opts.maxRequests) throw new BudgetExhausted('request budget exhausted');
         this.shared.used++;
         const r = await this.once(body);
-        if (r.status > 0 && r.status < 500) this.shared.replied++;
+        if (r.status > 0 && r.status < 500) {
+          this.shared.replied++;
+          if (retry429 && r.status !== 429) this.shared.accepted.push(Date.now());
+        }
         this.shared.fails = r.status === 0 || r.status >= 500 ? this.shared.fails + 1 : 0;
         if (this.shared.fails >= DOWN_AFTER) throw new TargetDown(`target failed ${DOWN_AFTER} times in a row`);
         return r;
       });
-      if (retry429 && reply.status !== 429) this.shared.accepted.push(Date.now());
       if (reply.status === 429 && retry429) this.slowDown();
       if (reply.status === 429 && retry429 && attempt < MAX_429_RETRIES) {
         await new Promise((r) => setTimeout(r, (reply.retryAfterSec ?? 5) * 1000));

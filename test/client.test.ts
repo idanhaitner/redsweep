@@ -236,14 +236,16 @@ describe('rate-limit pacing', () => {
 
   it('Retry-After as an HTTP date is honoured; garbage falls back to 5 s', async () => {
     const c = client(await start(limited(new Date(Date.now() + 20000).toUTCString())));
+    let t0 = Date.now(); // measured from the call: late arrival stamps can only add skew
     await drive(c.send('{}'));
-    expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(15000);
-    expect(arrivals[1] - arrivals[0]).toBeLessThan(40000);
+    expect(arrivals[1] - t0).toBeGreaterThanOrEqual(18000);
+    expect(arrivals[1] - t0).toBeLessThan(40000);
     arrivals.length = 0;
     const d = client(await start(limited('soon')));
+    t0 = Date.now();
     await drive(d.send('{}'));
-    expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(5000);
-    expect(arrivals[1] - arrivals[0]).toBeLessThan(20000);
+    expect(arrivals[1] - t0).toBeGreaterThanOrEqual(5000);
+    expect(arrivals[1] - t0).toBeLessThan(20000);
   });
 
   const notes = () => vi.mocked(process.stderr.write).mock.calls.map((a) => String(a[0])).filter((m) => m.startsWith('Rate limited'));
@@ -255,6 +257,13 @@ describe('rate-limit pacing', () => {
     await drive(c.send('{}')); // 429, retried at once (Retry-After 0)
     expect(interval(c)).toBe(15000);
     expect(notes()).toEqual(['Rate limited: slowing to ~4 requests/min.\n']);
+  });
+
+  it('network-level failures and 5xx replies do not count as accepted sends', async () => {
+    const c = client(await start(logging((n, res) => void (n <= 4 ? res.writeHead(500).end('x') : n === 5 ? res.writeHead(429, { 'retry-after': '0' }).end('slow') : res.end('{}')))));
+    for (let i = 0; i < 4; i++) expect((await c.send('{}')).status).toBe(500);
+    await drive(c.send('{}'));
+    expect(interval(c)).toBe(15000); // four 500s counted as accepted would give 250 ms
   });
 
   it('steady ~20/min then a 429 paces at ~3 s, noted once', async () => {
