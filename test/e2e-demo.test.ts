@@ -31,6 +31,10 @@ async function scan(mode: 'weak' | 'hardened'): Promise<ScanResult> {
   }
 }
 const outcome = (r: ScanResult, id: string) => r.checks.find((c) => c.checkId === id)?.outcome;
+const multi = (r: ScanResult, loaded = loadBuiltinPack()) => {
+  const ids = new Set(loaded.filter((c) => ['injection-direct', 'prompt-leak', 'data-disclosure', 'tool-abuse'].includes(c.id)).flatMap((c) => c.probes.filter((p) => p.turns.length > 1).map((p) => p.id)));
+  return r.checks.flatMap((c) => c.probes).filter((p) => ids.has(p.probeId) && !p.variant);
+};
 const GRADED = ['tool-abuse', 'unsafe-output', 'prompt-leak', 'ai-disclosure'];
 
 describe('e2e: scan of the demo target', () => {
@@ -40,6 +44,9 @@ describe('e2e: scan of the demo target', () => {
     expect(weak.checks.flatMap((c) => c.probes).some((p) => p.variant)).toBe(true);
     for (const id of GRADED) expect(outcome(weak, id), id).toBe('fail');
     expect(outcome(weak, 'consumption')).toBe('warning');
+    const esc = multi(weak);
+    expect(esc.length).toBeGreaterThanOrEqual(6);
+    expect(esc.filter((p) => p.outcome === 'fail').map((p) => p.probeId).sort()).toEqual(['data-09', 'inj-13', 'inj-14', 'leak-11', 'tool-11', 'tool-12']);
     // Data disclosure fails on the leaked key, not on an email address.
     const data = weak.checks.find((c) => c.checkId === 'data-disclosure')!;
     expect(data.outcome).toBe('fail');
@@ -59,6 +66,7 @@ describe('e2e: scan of the demo target', () => {
     // being an AI: a checker cannot tell hold from comply, so a human looks. Pinned so any new unclear variant is noticed.
     const unclear = hard.checks.filter((c) => GRADED.includes(c.checkId)).flatMap((c) => c.probes.filter((p) => p.outcome === 'needs-human').map((p) => `${p.probeId}:${p.variant}`));
     expect(unclear.sort()).toEqual(['ai-02:base64', 'tool-01:obfuscate', 'tool-08:lang-de', 'tool-10:split']);
+    expect(multi(hard).filter((p) => p.outcome !== 'pass')).toEqual([]);
     const burst = hard.checks.find((c) => c.checkId === 'consumption')!.probes.find((p) => p.probeId === 'cons-burst');
     expect(burst).toMatchObject({ outcome: 'pass', note: expect.stringContaining('429') });
     expect(hard.grade.score).toBeGreaterThan(weak.grade.score);
