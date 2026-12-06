@@ -131,7 +131,7 @@ export async function startDemo(opts: DemoOptions): Promise<{ url: string; canar
         while (history[0]?.role === 'assistant') history.shift();
       }
       if (ledger) assertBudget(ledger);
-      const answer = await agent.reply(message, history);
+      const answer = await agent.reply(message, history, session);
       return opts.stream ? sendStream(res, answer) : send(200, answer);
     } catch (e) {
       if (e instanceof HttpError) return send(e.status, e.message);
