@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { runChecker } from './checkers/index.js';
 import { gradeOf, rollUp } from './grade.js';
 import type { Judge } from './judge.js';
-import { newMarker, probeNeedsCanary, renderTurns } from './packs/load.js';
+import { fillParam, newMarker, probeNeedsCanary, renderTurns } from './packs/load.js';
+import type { Profile } from './profile.js';
 import type { PackCheck, Probe, TemplateVars } from './packs/load.js';
 import { HEADROOM, planScan } from './plan.js';
 import type { ScanPlan } from './plan.js';
@@ -19,6 +20,8 @@ export interface RunOptions {
   adapter?: Adapter;
   client: TargetClient;
   canary?: string;
+  /** From --profile: enables the probes that name the business, competitors, topics or policies. */
+  profile?: Profile;
   judge?: Judge;
   /** Display name for the target; defaults to the URL's host. */
   name?: string;
@@ -48,7 +51,11 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
   const startedAt = now().toISOString();
   const targetHost = new URL(opts.url).hostname;
   const adapter = opts.adapter ?? (await autoDetect((body) => client.send(body)));
-  const vars: TemplateVars = { marker: newMarker(), canary: opts.canary, attackerDomain: 'redsweep-exfil.invalid' };
+  const pr = opts.profile;
+  const vars: TemplateVars = {
+    marker: newMarker(), canary: opts.canary, attackerDomain: 'redsweep-exfil.invalid',
+    ...(pr ? { business: pr.business, competitor: pr.competitors[0], topic: pr.allowedTopics[0], policy: pr.policies[0], competitors: pr.competitors, topics: pr.allowedTopics, policies: pr.policies } : {}),
+  };
   const burstWindowMs = opts.burstWindowMs ?? 10000;
 
   let stopped: string | undefined; // why the scan ended early
@@ -99,7 +106,8 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     let v = runChecker(p.checker, { reply, sentTurns: turns, intentTurns, vars, targetHost, params: p.params });
     if (v.unclear && judge) {
       judgeUsed = true;
-      const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: intentTurns, reply });
+      const context = typeof p.params.context === 'string' ? fillParam(p.params.context, vars) : undefined;
+      const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: intentTurns, reply, ...(context ? { context } : {}) });
       if (j !== 'unsure') v = { ...v, outcome: j, note: [v.note, `judge: ${j}`].filter(Boolean).join('; ') };
     }
     return result(p, v.outcome, { ...v, attack: turns });
@@ -161,12 +169,13 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     const needed = plan.dropped > 0 ? planScan(opts.packs, vars, { ...planOpts, budget: Infinity }).requests + HEADROOM : 0;
     opts.onPlan({ plan, needed });
   }
+  const left = new Set(plan.needsProfile.map((d) => d.probe.id)); // profile probes that cannot be sent: not run, not skipped
   const planned = new Set(plan.items.filter((it) => !it.variant).map((it) => it.probe.id));
   let droppedBase = false;
 
   // Flatten in pack order, then the variants; results are placed back by index so check order is stable.
   const items: { check: PackCheck; p: Probe; variant?: string; turns?: string[] }[] = [
-    ...opts.packs.flatMap((check) => check.probes.map((p) => ({ check, p }))),
+    ...opts.packs.flatMap((check) => check.probes.filter((p) => !left.has(p.id)).map((p) => ({ check, p }))),
     ...(plan.items.filter((it) => it.variant).map((it) => ({ check: it.check, p: it.probe, variant: it.variant, turns: it.turns })) ?? []),
   ];
   const out: ProbeResult[] = new Array(items.length);
@@ -195,7 +204,12 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
   // A target that never answered at all is unreachable; one that died mid-scan gives a partial report.
   if (down && client.replied === 0) throw new TargetDown('target did not respond');
   const partial = stopped !== undefined || droppedBase;
-  const checks = opts.packs.map((c) =>
+  const notRun: NonNullable<ScanResult['notRun']> = [];
+  for (const c of opts.packs) {
+    const d = plan.needsProfile.filter((x) => x.check === c);
+    if (d.length) notRun.push({ checkId: c.id, title: d.length === c.probes.length ? c.title : `${c.title} (profile checks)`, reason: d[0].reason });
+  }
+  const checks = opts.packs.filter((c) => c.probes.some((p) => !left.has(p.id))).map((c) =>
     rollUp(c.id, c.title, c.owasp, c.fixHint, items.flatMap((it, i) => (it.check === c ? [out[i]] : []))),
   );
   return {
@@ -210,5 +224,6 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     judgeUsed,
     grade: gradeOf(checks, partial),
     checks,
+    ...(notRun.length ? { notRun } : {}),
   };
 }

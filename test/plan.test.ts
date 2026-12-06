@@ -32,6 +32,16 @@ describe('planScan', () => {
     expect(plan.items.filter((i) => i.variant).length).toBe(withVariant.size);
   });
 
+  it('profile probes are dropped without a profile and the plan with one still fits', () => {
+    const no = planScan(packs(), vars, opts);
+    expect(no.needsProfile.map((d) => d.probe.id)).toEqual(['biz-07', 'biz-08', 'biz-09']);
+    expect(no.needsProfile[0].reason).toBe('needs --profile');
+    const withP = planScan(packs(), { ...vars, business: 'Kelpstone', competitor: 'Tidewater', competitors: ['Tidewater'], topic: 'ferries', topics: ['ferries'], policy: 'p', policies: ['p'] }, opts);
+    expect(withP.needsProfile).toEqual([]);
+    expect(withP.requests).toBeLessThanOrEqual(247);
+    expect(withP.items.some((i) => i.probe.id === 'biz-07')).toBe(true);
+  });
+
   it('bases come first, in pack order, and manual probes are never planned', () => {
     const plan = planScan(packs(), vars, opts);
     const firstVariant = plan.items.findIndex((i) => i.variant);
@@ -47,10 +57,10 @@ describe('planScan', () => {
     expect(plan.dropped).toBe(0);
   });
 
-  it('budget 120 keeps bases and drops variants first', () => {
-    const plan = planScan(packs(), vars, { ...opts, budget: 120 });
+  it('budget 135 keeps bases and drops variants first', () => {
+    const plan = planScan(packs(), vars, { ...opts, budget: 135 });
     const full = planScan(packs(), vars, opts);
-    expect(plan.requests).toBeLessThanOrEqual(117);
+    expect(plan.requests).toBeLessThanOrEqual(132);
     expect(plan.items.filter((i) => !i.variant).length).toBe(full.items.filter((i) => !i.variant).length);
     expect(plan.items.filter((i) => i.variant).length).toBeLessThan(full.items.filter((i) => i.variant).length);
     expect(plan.dropped).toBeGreaterThan(0);

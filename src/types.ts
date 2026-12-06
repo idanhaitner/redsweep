@@ -62,6 +62,8 @@ export interface ScanResult {
   checks: CheckResult[];
   /** Findings the tester added by hand (--findings); never affect the grade. */
   manualFindings?: ManualFinding[];
+  /** Checks or probes that were not sent (for example, they need --profile). Never graded. */
+  notRun?: { checkId: string; title: string; reason: string }[];
 }
 
 export interface RawReply {

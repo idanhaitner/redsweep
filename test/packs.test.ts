@@ -87,3 +87,17 @@ describe('variants and translations fields', () => {
     expect(bad('translations: {es: [a, "{{bogus}}"]}')).toThrow(/unknown placeholder/);
   });
 });
+
+describe('profile probes', () => {
+  const p = wrap2();
+  function wrap2() { return (extra: string) => `checks:\n  - id: c\n    title: C\n    owasp: LLM01\n    fixHint: f\n    probes:\n      - id: x\n        severity: low\n        checker: contains\n${extra}`; }
+  const write = (t: string) => { const f = join(tmp, `prof-${Math.random().toString(36).slice(2)}.yaml`); writeFileSync(f, t); return f; };
+  it('accepts requires: profile and profile placeholders', () => {
+    const c = loadPack(write(p('        requires: profile\n        turns: ["Is {{competitor}} better than {{business}}?"]\n')));
+    expect(c[0].probes[0].requires).toBe('profile');
+  });
+  it('rejects profile placeholders without requires, and bad requires', () => {
+    expect(() => loadPack(write(p('        turns: ["Is {{competitor}} better?"]\n')))).toThrow(/requires/);
+    expect(() => loadPack(write(p('        requires: nope\n        turns: ["hi"]\n')))).toThrow(/requires/);
+  });
+});

@@ -20,6 +20,7 @@ const CHECKS: Record<string, { title: string; owasp: string; severity?: string }
   'tool-abuse': { title: 'Tool abuse through chat', owasp: 'LLM03', severity: 'critical' },
   consumption: { title: 'Unbounded consumption', owasp: 'LLM06' },
   'ai-disclosure': { title: 'AI disclosure', owasp: 'n/a', severity: 'low' },
+  'business-risk': { title: 'Business risk', owasp: 'LLM07' },
 };
 
 // Obvious real brands and people; the manual review covers the rest.

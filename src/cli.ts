@@ -6,6 +6,8 @@ import { compare, CompareError, loadPrevious, type PreviousReport } from './comp
 import { FindingsError, loadFindings } from './findings.js';
 import { createJudge } from './judge.js';
 import type { Judge } from './judge.js';
+import { loadProfile, ProfileError } from './profile.js';
+import type { Profile } from './profile.js';
 import { loadBuiltinPack, loadPack, mergePacks, PackError } from './packs/load.js';
 import { toHtml } from './report/html.js';
 import { toJson } from './report/json.js';
@@ -37,6 +39,7 @@ Options:
   --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
   --findings FILE        YAML file of manual findings to add to the report (listed, never graded)
+  --profile FILE         YAML client profile (business, competitors, allowedTopics, policies); enables the business-risk checks that need it
   --compare FILE         report.json from an earlier scan: show what is fixed, still open or new
   --pack FILE            extra YAML attack pack (repeatable)
   --max-requests N       request budget, default 250, ceiling 1000
@@ -77,6 +80,7 @@ const options = {
   canary: { type: 'string' },
   pack: { type: 'string', multiple: true },
   findings: { type: 'string' },
+  profile: { type: 'string' },
   compare: { type: 'string' },
   'max-requests': { type: 'string' },
   rate: { type: 'string' },
@@ -151,6 +155,7 @@ async function main(argv: string[]): Promise<number> {
   let adapter: Adapter | undefined;
   let packs;
   let manualFindings;
+  let profile: Profile | undefined;
   let previous: PreviousReport | undefined;
   let client: TargetClient;
   try {
@@ -163,6 +168,7 @@ async function main(argv: string[]): Promise<number> {
     packs = loadBuiltinPack();
     for (const f of v.pack ?? []) packs = mergePacks(packs, loadPack(f));
     if (v.findings !== undefined) manualFindings = loadFindings(v.findings);
+    if (v.profile !== undefined) profile = loadProfile(v.profile);
     if (v.compare !== undefined) {
       try {
         previous = loadPrevious(v.compare);
@@ -173,7 +179,7 @@ async function main(argv: string[]): Promise<number> {
     }
     client = new TargetClient({ url, ...header, maxRequests, concurrency: CONCURRENCY, ratePerMin, timeoutMs: 20000 });
   } catch (e) {
-    if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError) return fail(e.message, 2);
+    if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError || e instanceof ProfileError) return fail(e.message, 2);
     throw e;
   }
 
@@ -210,7 +216,7 @@ async function main(argv: string[]): Promise<number> {
             (needed <= MAX_REQUESTS_CEILING ? `--max-requests ${needed} would fit them all\n` : `even --max-requests ${MAX_REQUESTS_CEILING} is not enough to run them all\n`),
         );
     };
-    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, judge, scrub, budget, deep: v.deep, onPlan });
+    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);

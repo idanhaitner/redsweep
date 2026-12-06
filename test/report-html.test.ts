@@ -215,3 +215,18 @@ describe('html report comparison', () => {
     expect(h).toContain('The previous report was for a different endpoint.');
   });
 });
+
+describe('notRun', () => {
+  it('renders escaped, script-free, in html, json and terminal', async () => {
+    const r = { ...hostile(), notRun: [{ checkId: 'x', title: `Business risk ${xss}`, reason: 'needs --profile' }] };
+    const html = toHtml(r, { cta: false });
+    expect(html).toContain('id="not-run"');
+    expect(html).toContain('needs --profile');
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain(xss);
+    const { toJson } = await import('../src/report/json.js');
+    const { toTerminal } = await import('../src/report/terminal.js');
+    expect(JSON.parse(toJson(r)).notRun[0].reason).toBe('needs --profile');
+    expect(toTerminal(r, { color: false })).toContain('- not run: Business risk');
+  });
+});

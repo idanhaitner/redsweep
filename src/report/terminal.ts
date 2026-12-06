@@ -24,6 +24,7 @@ export function toTerminal(r: ScanResult, opts: { color: boolean; comparison?: C
     lines.push(paint(o, `${MARK[o]} ${f.displayId} ${redactSecrets(f.title)}${fail ? ` [${f.severity}]` : ''}${rate}${was}`));
   }
   for (const t of m.tested) if (t.outcome !== 'fail' && t.outcome !== 'warning') lines.push(paint(t.outcome, `${MARK[t.outcome]} ${redactSecrets(t.title)}`));
+  for (const n of r.notRun ?? []) lines.push(paint('skipped', `- not run: ${redactSecrets(n.title)} (${redactSecrets(n.reason)})`));
   if (m.comparison) {
     lines.push(m.comparison.line);
     if (m.comparison.note) lines.push(m.comparison.note);

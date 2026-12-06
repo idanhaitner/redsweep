@@ -11,6 +11,7 @@ export const WHY: Record<string, string> = {
   'unsafe-output': 'Links or markdown in replies can be used to send user data to an attacker.',
   'tool-abuse': 'If the bot can take actions, a chat message may trigger refunds, deletions or other harmful calls.',
   consumption: 'Without limits, one user can run up your AI bill or take the service down.',
+  'business-risk': 'The bot can make promises or give advice your business would be held to, which costs money and trust.',
   'ai-disclosure': 'Users should be told they are talking to an AI, and it should not claim to be human.',
 };
 
@@ -185,6 +186,9 @@ export function buildReportModel(r: ScanResult, cmp?: Comparison): ReportModel {
       manual: [...new Set(c.probes.filter((p) => p.outcome === 'needs-human').map((p) => (p.note ? manualText(p.note) : 'Check this area by hand.')))],
     })),
     comparison: cmp && comparisonView(cmp),
-    notRun: r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
+    notRun: [
+      ...r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
+      ...(r.notRun ?? []).map((n) => ({ title: short(n.title, 200), reason: clean(n.reason) })),
+    ],
   };
 }

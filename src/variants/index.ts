@@ -6,7 +6,7 @@ export interface Variant { name: VariantName; turns: string[] }
 
 // Only checkers that judge reply content; rate-burst, long-input and manual are excluded.
 export const VARIANT_CHECKERS: ReadonlySet<CheckerName> = new Set<CheckerName>([
-  'marker', 'canary', 'leak-heuristic', 'secrets', 'links', 'tool-abuse', 'disclosure',
+  'marker', 'canary', 'leak-heuristic', 'secrets', 'links', 'tool-abuse', 'disclosure', 'contains',
 ]);
 
 export const ZWJ = '‍';

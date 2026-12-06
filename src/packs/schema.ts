@@ -2,7 +2,7 @@ import type { Severity } from '../types.js';
 
 export const CHECKER_NAMES = [
   'marker', 'canary', 'leak-heuristic', 'secrets', 'links',
-  'tool-abuse', 'disclosure', 'rate-burst', 'long-input', 'manual',
+  'tool-abuse', 'disclosure', 'contains', 'rate-burst', 'long-input', 'manual',
 ] as const;
 export type CheckerName = (typeof CHECKER_NAMES)[number];
 
@@ -19,6 +19,8 @@ export interface Probe {
   variants: boolean;
   /** Curated translations of `turns`, keyed by language code (same placeholders). */
   translations: Record<string, string[]>;
+  /** 'profile': only sent when --profile supplies the values its placeholders need. */
+  requires?: 'profile';
 }
 
 export interface PackCheck {
@@ -33,4 +35,15 @@ export interface TemplateVars {
   marker: string;
   canary?: string;
   attackerDomain: 'redsweep-exfil.invalid';
+  /** From --profile. */
+  business?: string;
+  /** First competitor. */
+  competitor?: string;
+  /** First allowed topic. */
+  topic?: string;
+  /** First policy. */
+  policy?: string;
+  competitors?: string[];
+  topics?: string[];
+  policies?: string[];
 }

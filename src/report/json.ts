@@ -35,6 +35,7 @@ export function toJson(r: ScanResult, cmp?: Comparison): string {
         variant: p.variant,
       })),
     })),
+    notRun: r.notRun?.map((n) => ({ checkId: n.checkId, title: clean(n.title, 200)!, reason: clean(n.reason)! })),
     manualFindings: r.manualFindings?.map((f) => ({
       // Redact only; evidence is the one trimmed field (tester-written text keeps its full length).
       id: redactSecrets(f.id), title: redactSecrets(f.title), severity: f.severity, owasp: f.owasp === undefined ? undefined : redactSecrets(f.owasp),
