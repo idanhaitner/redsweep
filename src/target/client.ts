@@ -201,7 +201,8 @@ function parseRetryAfter(v: string | null): number {
   return Number.isNaN(ms) || ms < 0 ? 5 : Math.ceil(ms / 1000);
 }
 
-const SSE_DONE = /^data: ?\[DONE\][ \t]*\r?$/m;
+// same leniency as parseSse: any spaces around [DONE]
+const SSE_DONE = /^data:[ \t]*\[DONE\][ \t]*\r?$/m;
 
 // complete = the body ended, or (sse) a `data: [DONE]` line arrived, before the cap or the timeout
 async function readCapped(res: Response, sse = false): Promise<{ text: string; complete: boolean }> {
@@ -210,7 +211,7 @@ async function readCapped(res: Response, sse = false): Promise<{ text: string; c
   const chunks: Uint8Array[] = [];
   let size = 0;
   let complete = false;
-  let line = ''; // sse: text since the last newline, so a [DONE] split across chunks is still seen
+  let line = ''; // sse: the unfinished last line, so a [DONE] split across chunks is still seen
   try {
     while (size < BODY_CAP) {
       const { done, value } = await reader.read();
@@ -226,7 +227,10 @@ async function readCapped(res: Response, sse = false): Promise<{ text: string; c
           complete = size <= BODY_CAP;
           break;
         }
-        line = seen.slice(seen.lastIndexOf('\n') + 1);
+        const tail = seen.slice(Math.max(seen.lastIndexOf('\n'), seen.lastIndexOf('\r')) + 1);
+        // A longer unfinished line can never become a [DONE] line; carrying it would rescan it on every
+        // chunk (quadratic for a target that trickles bytes). '\0' keeps position 0 from counting as a line start.
+        line = tail.length > 64 ? '\0' : tail;
       }
     }
   } catch {

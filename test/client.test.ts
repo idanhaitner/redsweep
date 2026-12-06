@@ -143,6 +143,20 @@ describe('TargetClient', () => {
     expect(r.events).toEqual([{ choices: [{ delta: { content: 'Hel' } }] }, 'lo', 'line one\nline two', '2']);
   });
 
+  it('finds a [DONE] split across chunks after a long unfinished line', async () => {
+    const url = await start(async (_, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const pause = () => new Promise((r) => setImmediate(r));
+      res.write('data: ');
+      for (let i = 0; i < 50; i++) (res.write('y'.repeat(1000)), await pause());
+      res.write('\n\ndata:  [DO');
+      await pause();
+      res.write('NE]\n\n'); // connection stays open
+    });
+    const r = await client(url).send('{}');
+    expect(r.events).toEqual(['y'.repeat(50000)]);
+  });
+
   it('an SSE stream that never ends keeps the status but has no events', async () => {
     const url = await start((_, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
