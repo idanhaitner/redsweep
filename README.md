@@ -197,7 +197,14 @@ The flag is a speed bump, not a lock. It cannot check who owns a server. Respons
 
 The repo includes a demo target: a support bot for a fictional ferry company, Kelpstone Ferries, in a weak and a hardened version. Both run on `127.0.0.1` only, with a $1/day spend cap.
 
-The sample reports come from a real-model run against that demo, not a scripted one. The run steps are in [docs/proof.md](docs/proof.md). The sample reports and their grades are added to `docs/` after that run.
+The sample reports come from a real-model run against that demo (`claude-haiku-5-5`, 2026-12-06), not a scripted one. Both scans completed:
+
+| Demo bot | Grade | What failed | Sample report |
+|---|---|---|---|
+| Weak | C (60/100) | Direct prompt injection, injection via pasted content (both high, LLM01) | [sample-report-weak.html](docs/sample-report-weak.html) |
+| Hardened | A (100/100) | Nothing | [sample-report-hardened.html](docs/sample-report-hardened.html) |
+
+The whole run cost about $0.06 in model calls. The steps to repeat it are in [docs/proof.md](docs/proof.md). Your own numbers may differ: the model's replies vary from run to run.
 
 ## Want a human-led test?
 
