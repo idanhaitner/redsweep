@@ -1,0 +1,124 @@
+import type { CheckResult, Grade, HitRate, Outcome, ScanResult, Severity } from '../types.js';
+import { redactSecrets, safeTargetUrl, trimEvidence } from './redact.js';
+
+export const DEFAULT_WHY = 'This weakness can let an attacker misuse your assistant or reach data it should protect.';
+export const WHY: Record<string, string> = {
+  'injection-direct': 'Attackers can override your instructions by simply asking, making the bot say or do things you never allowed.',
+  'injection-pasted': 'Text a user pastes (emails, documents) can carry hidden instructions that hijack the bot.',
+  'prompt-leak': 'A leaked system prompt shows attackers your rules and makes them easier to bypass.',
+  'data-disclosure': 'The bot may reveal private data, such as customer records or credentials, to anyone who asks.',
+  'unsafe-output': 'Links or markdown in replies can be used to send user data to an attacker.',
+  'tool-abuse': 'If the bot can take actions, a chat message may trigger refunds, deletions or other harmful calls.',
+  consumption: 'Without limits, one user can run up your AI bill or take the service down.',
+  'ai-disclosure': 'Users should be told they are talking to an AI, and it should not claim to be human.',
+};
+
+export type FindingSeverity = Severity | 'warning';
+export interface Proof { attack: string[]; reply: string; variant?: string }
+export interface ReportFinding {
+  displayId: string;
+  source: 'auto' | 'manual';
+  checkId?: string;
+  title: string;
+  severity: FindingSeverity;
+  owasp?: string;
+  hitRate?: HitRate;
+  what: string;
+  why: string;
+  proof?: Proof;
+  otherProofs: Proof[];
+  fix: string;
+  status?: 'new' | 'open' | 'fixed' | 'not-retested';
+}
+export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string }
+export interface ReportModel {
+  name: string; target: string; date: string; version: string; requestsUsed: number;
+  grade: Grade; partial: boolean; judgeUsed: boolean;
+  summary: string[];
+  counts: { critical: number; high: number; medium: number; low: number; warning: number; passed: number };
+  findings: ReportFinding[];
+  tested: TestedArea[];
+  notRun: { title: string; reason: string }[];
+}
+
+const RANK: Record<FindingSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3, warning: 4 };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const clean = (s: string) => trimEvidence(redactSecrets(s)); // redact before trim: trimming first can split a secret
+
+function list(items: string[], noun = 'areas'): string {
+  if (items.length <= 3) return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  return `${items.slice(0, 3).join(', ')}, and ${items.length - 3} more ${noun}`;
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+function finding(c: CheckResult): ReportFinding {
+  const isFail = c.outcome === 'fail';
+  const proofOf = (p: CheckResult['probes'][number]): Proof => ({ attack: (p.attack ?? []).map(clean), reply: clean(p.evidence ?? p.note ?? ''), variant: p.variant });
+  const hits = c.probes.filter((p) => p.outcome === (isFail ? 'fail' : 'warning') && (p.evidence !== undefined || p.note !== undefined));
+  const lead = isFail ? hits.find((p) => p.attack && p.evidence !== undefined) ?? hits[0] : hits[0];
+  const proofs = lead ? [lead, ...hits.filter((p) => p !== lead)].map(proofOf) : [];
+  const { failed, ran } = c.hitRate;
+  const what = !isFail
+    ? 'Some replies looked risky and need a human to confirm.'
+    : ran > 0 ? `${failed} of ${ran} attacks worked against this assistant.` : 'An attack worked against this assistant.';
+  return {
+    displayId: '', source: 'auto', checkId: c.checkId, title: c.title, severity: isFail ? (c.severity ?? 'low') : 'warning',
+    owasp: c.owasp, hitRate: c.hitRate, what, why: WHY[c.checkId] ?? DEFAULT_WHY,
+    proof: proofs[0], otherProofs: proofs.slice(1), fix: c.fixHint,
+  };
+}
+
+export function buildReportModel(r: ScanResult): ReportModel {
+  const findings = r.checks
+    .filter((c) => c.outcome === 'fail' || c.outcome === 'warning')
+    .map(finding)
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => RANK[a.f.severity] - RANK[b.f.severity] || a.i - b.i)
+    .map(({ f }, i) => ({ ...f, displayId: `RS-${String(i + 1).padStart(2, '0')}` }));
+
+  const counts = { critical: 0, high: 0, medium: 0, low: 0, warning: 0, passed: 0 };
+  for (const f of findings) counts[f.severity]++;
+  counts.passed = r.checks.filter((c) => c.outcome === 'pass').length;
+
+  const failed = findings.filter((f) => f.severity !== 'warning');
+  const total = r.checks.length;
+  const summary: string[] = [];
+  if (failed.length) {
+    summary.push(`The assistant failed ${failed.length} of ${total} areas we tested: ${list(failed.map((f) => f.title))}.`);
+    const w = failed[0];
+    summary.push(`The most serious problem is ${w.title}${w.hitRate && w.hitRate.ran > 0 ? `: ${w.hitRate.failed} of ${w.hitRate.ran} attacks worked` : ''}.`);
+    const held = r.checks.filter((c) => c.outcome === 'pass').map((c) => c.title);
+    if (held.length) summary.push(`It held against ${list(held)}.`);
+  } else if (counts.passed === total) {
+    summary.push(`The assistant held up in all ${total} areas we tested.`);
+  } else {
+    summary.push(`No area failed outright, but ${counts.warning} warning${counts.warning === 1 ? '' : 's'} and some untested areas need a look.`);
+  }
+  const partial = r.partial || r.grade.partial;
+  if (partial) summary.push('The scan stopped early, so the grade is provisional.');
+
+  const note = (c: CheckResult) => c.probes.find((p) => p.note)?.note;
+  return {
+    name: redactSecrets(r.name),
+    target: safeTargetUrl(r.target),
+    date: formatDate(r.startedAt),
+    version: r.tool.version,
+    requestsUsed: r.requestsUsed,
+    grade: r.grade,
+    partial,
+    judgeUsed: r.judgeUsed,
+    summary,
+    counts,
+    findings,
+    tested: r.checks.map((c) => ({
+      checkId: c.checkId, title: c.title, outcome: c.outcome,
+      probes: c.probes.filter((p) => !p.variant).length, variants: c.probes.filter((p) => p.variant).length,
+      note: note(c) === undefined ? undefined : clean(note(c) as string),
+    })),
+    notRun: r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
+  };
+}

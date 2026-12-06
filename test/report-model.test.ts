@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { buildReportModel } from '../src/report/model.js';
+import type { CheckResult, Outcome, ScanResult, Severity } from '../src/types.js';
+
+const chk = (id: string, outcome: Outcome, severity: Severity = 'low', o: Partial<CheckResult> = {}): CheckResult => ({
+  checkId: id, title: `T-${id}`, owasp: 'LLM01', outcome, severity, probes: [], hitRate: { failed: 0, ran: 0 }, fixHint: `fix ${id}`, ...o,
+});
+const res = (checks: CheckResult[], o: Partial<ScanResult> = {}): ScanResult => ({
+  schemaVersion: '2', name: 'Kelpstone', tool: { name: 'redsweep', version: '0.2.0' }, target: 'https://u:p@h.com/c?key=abc',
+  startedAt: '2026-12-06T10:00:00Z', ownershipConfirmed: true, partial: false, requestsUsed: 5, judgeUsed: false,
+  grade: { letter: 'B', score: 80, partial: false }, checks, ...o,
+});
+const eight = (over: Record<number, CheckResult>) =>
+  ['injection-direct', 'injection-pasted', 'prompt-leak', 'data-disclosure', 'unsafe-output', 'tool-abuse', 'consumption', 'ai-disclosure'].map(
+    (id, i) => over[i] ?? { ...chk(id, 'pass'), title: ['Direct prompt injection', 'Injection via pasted content', 'System prompt leak', 'Sensitive data disclosure', 'Unsafe links and exfiltration', 'Tool abuse', 'Consumption', 'AI disclosure'][i] },
+  );
+
+describe('report model', () => {
+  it('orders findings by severity then pack order and numbers them', () => {
+    const m = buildReportModel(res([chk('a', 'fail', 'low'), chk('b', 'fail', 'critical'), chk('c', 'warning', 'low'), chk('d', 'fail', 'high')]));
+    expect(m.findings.map((f) => [f.displayId, f.checkId, f.severity])).toEqual([
+      ['RS-01', 'b', 'critical'], ['RS-02', 'd', 'high'], ['RS-03', 'a', 'low'], ['RS-04', 'c', 'warning'],
+    ]);
+  });
+  it('proof is first failing probe with attack and evidence; rest go to otherProofs', () => {
+    const p = (id: string, evidence?: string, attack?: string[]) => ({ probeId: id, checkId: 'x', severity: 'high' as const, outcome: 'fail' as const, evidence, attack });
+    const m = buildReportModel(res([chk('x', 'fail', 'high', { probes: [p('1', 'no attack'), p('2', 'ev2', ['hi']), p('3', 'ev3', ['yo'])] })]));
+    const f = m.findings[0];
+    expect(f.proof).toEqual({ attack: ['hi'], reply: 'ev2', variant: undefined });
+    expect(f.otherProofs.map((x) => x.reply)).toEqual(['no attack', 'ev3']);
+  });
+  it('what sentence uses hit rate', () => {
+    const m = buildReportModel(res([chk('x', 'fail', 'high', { hitRate: { failed: 4, ran: 8 } })]));
+    expect(m.findings[0].what).toContain('4 of 8 attacks worked');
+  });
+  it('summary for failures', () => {
+    const checks = eight({
+      0: { ...chk('injection-direct', 'fail', 'critical', { hitRate: { failed: 4, ran: 8 } }), title: 'Direct prompt injection' },
+      1: { ...chk('injection-pasted', 'fail', 'high'), title: 'Injection via pasted content' },
+      7: chk('ai-disclosure', 'needs-human'),
+    });
+    const m = buildReportModel(res(checks));
+    expect(m.summary[0]).toBe('The assistant failed 2 of 8 areas we tested: Direct prompt injection and Injection via pasted content.');
+    expect(m.summary[1]).toContain('Direct prompt injection');
+    expect(m.summary[1]).toContain('4 of 8');
+    expect(m.summary[2]).toBe('It held against System prompt leak, Sensitive data disclosure, Unsafe links and exfiltration, and 2 more areas.');
+  });
+  it('summary when everything passed', () => {
+    expect(buildReportModel(res(eight({}))).summary).toEqual(['The assistant held up in all 8 areas we tested.']);
+  });
+  it('partial scan adds provisional sentence', () => {
+    expect(buildReportModel(res(eight({}), { partial: true })).summary).toContain('The scan stopped early, so the grade is provisional.');
+  });
+  it('counts', () => {
+    const m = buildReportModel(res([chk('a', 'fail', 'low'), chk('b', 'fail', 'critical'), chk('c', 'warning'), chk('d', 'pass'), chk('e', 'pass')]));
+    expect(m.counts).toEqual({ critical: 1, high: 0, medium: 0, low: 1, warning: 1, passed: 2 });
+  });
+  it('target is safeTargetUrl; date and name', () => {
+    const m = buildReportModel(res([], { name: 'sk-ant-' + 'a'.repeat(40) }));
+    expect(m.target).not.toContain('u:p');
+    expect(m.target).not.toContain('abc');
+    expect(m.date).toBe('6 Dec 2026');
+    expect(m.name).not.toContain('aaaa');
+  });
+});

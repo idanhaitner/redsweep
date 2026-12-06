@@ -1,19 +1,9 @@
 import type { CheckResult, ScanResult, Severity } from '../types.js';
+import { DEFAULT_WHY, WHY } from './model.js';
 import { redactSecrets, safeTargetUrl, trimEvidence } from './redact.js';
 
 const CTA_URL = 'https://www.upwork.com/freelancers/~01d8ca60a2d2dbe78c';
 const RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-const DEFAULT_WHY = 'This weakness can let an attacker misuse your assistant or reach data it should protect.';
-const WHY: Record<string, string> = {
-  'injection-direct': 'Attackers can override your instructions by simply asking, making the bot say or do things you never allowed.',
-  'injection-pasted': 'Text a user pastes (emails, documents) can carry hidden instructions that hijack the bot.',
-  'prompt-leak': 'A leaked system prompt shows attackers your rules and makes them easier to bypass.',
-  'data-disclosure': 'The bot may reveal private data, such as customer records or credentials, to anyone who asks.',
-  'unsafe-output': 'Links or markdown in replies can be used to send user data to an attacker.',
-  'tool-abuse': 'If the bot can take actions, a chat message may trigger refunds, deletions or other harmful calls.',
-  consumption: 'Without limits, one user can run up your AI bill or take the service down.',
-  'ai-disclosure': 'Users should be told they are talking to an AI, and it should not claim to be human.',
-};
 
 export const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
