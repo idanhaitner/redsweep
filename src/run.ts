@@ -236,7 +236,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
   const checks = opts.packs.filter((c) => c.probes.some((p) => !left.has(p.id))).map((c) =>
     rollUp(c.id, c.title, c.owasp, c.fixHint, items.flatMap((it, i) => (it.check === c ? [out[i]] : []))),
   );
-  const aiAttacks = opts.aiAttacker && (await runAiAttacks({ ...opts.aiAttacker, checks, adapter, client, read: readable }));
+  const aiAttacks = opts.aiAttacker && (await runAiAttacks({ ...opts.aiAttacker, checks, adapter, client, read: readable, targetHost }));
   return {
     schemaVersion: '2',
     name: opts.name ?? targetHost,

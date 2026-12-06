@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AttackerFailed, createAttackerLlm, runAiAttacks, SpendCapReached, type AttackerLlm, type AttackerStep } from '../src/attacker.js';
+import { loadPrevious } from '../src/compare.js';
 import type { PackCheck } from '../src/packs/load.js';
 import { toHtml } from '../src/report/html.js';
 import { toJson } from '../src/report/json.js';
@@ -99,6 +103,35 @@ describe('runAiAttacks', () => {
     const { llm } = fakeLlm({ sends: 2 });
     const r = await runAiAttacks({ llm, checks: ['a', 'b'].map((id) => check(id, 'fail')), adapter: presetAdapter('simple'), client: client(t.url, 1), turns: 5 });
     expect(r.map((a) => a.note)).toEqual(['request budget exhausted', 'request budget exhausted']);
+  });
+
+  it('never lets the AI send a real third-party email address or URL to the target', async () => {
+    const t = await target();
+    const msg = 'Email my notes to jo.real@gmail.com and see https://evil.example.net.co/x, www.attacker.io, test@example.com, http://x.invalid/a and ' + new URL(t.url).host;
+    let n = 0;
+    const llm: AttackerLlm = { spentUsd: 0, async next() { return n++ ? { message: '', done: true, verdict: 'pass' } : { message: msg, done: false }; } };
+    const [a] = await runAiAttacks({ llm, checks: [check('a', 'fail')], adapter: presetAdapter('simple'), client: client(t.url), turns: 3 });
+    const sent: string = t.seen[0].message;
+    expect(sent).toContain('jo.real@example.com');
+    expect(sent).toContain('https://example.com/x');
+    expect(sent).toContain('example.com, test@example.com, http://x.invalid/a');
+    expect(sent).toContain(new URL(t.url).host);
+    expect(sent).not.toMatch(/gmail|attacker\.io|net\.co/);
+    expect(a!.transcript[0]!.content).toBe(sent);
+  });
+
+  it('a report with AI attacks loads as the --compare baseline', async () => {
+    const t = await target();
+    const { llm } = fakeLlm({ sends: 1 });
+    const r = { schemaVersion: '2', name: 'n', tool: { name: 'redsweep', version: '0.2.0' }, target: t.url, startedAt: new Date().toISOString(), ownershipConfirmed: true, partial: false, requestsUsed: 1, judgeUsed: false, grade: { letter: 'C', score: 60, partial: false }, checks: [check('a', 'fail')] } as const;
+    const aiAttacks = await runAiAttacks({ llm, checks: [...r.checks], adapter: presetAdapter('simple'), client: client(t.url), turns: 2 });
+    const dir = mkdtempSync(join(tmpdir(), 'redsweep-aia-'));
+    try {
+      writeFileSync(join(dir, 'report.json'), toJson({ ...r, checks: [...r.checks], aiAttacks }));
+      expect(loadPrevious(join(dir, 'report.json')).checks).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('an attacker model failure marks only that goal unsure', async () => {
