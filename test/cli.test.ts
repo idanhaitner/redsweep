@@ -173,6 +173,14 @@ describe('redsweep cli', () => {
     expect(r.stderr).toContain('capped at 1000');
   });
 
+  it('--name over 200 characters is refused', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--name', 'n'.repeat(201)));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--name must be 1 to 200 characters');
+    expect(t.log).toHaveLength(0);
+  });
+
   it('--header-env "Name: value" sends a custom header', async () => {
     let seen: unknown;
     const t = await fake(false);

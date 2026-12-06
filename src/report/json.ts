@@ -7,6 +7,7 @@ export function toJson(r: ScanResult): string {
   const out = {
     schemaVersion: r.schemaVersion,
     tool: { name: r.tool.name, version: r.tool.version },
+    name: r.name,
     target: safeTargetUrl(r.target),
     startedAt: r.startedAt,
     ownershipConfirmed: r.ownershipConfirmed,
@@ -20,6 +21,7 @@ export function toJson(r: ScanResult): string {
       owasp: c.owasp,
       outcome: c.outcome,
       severity: c.severity,
+      hitRate: { failed: c.hitRate.failed, ran: c.hitRate.ran },
       fixHint: c.fixHint,
       probes: c.probes.map((p) => ({
         probeId: p.probeId,
@@ -28,6 +30,8 @@ export function toJson(r: ScanResult): string {
         outcome: p.outcome,
         evidence: clean(p.evidence),
         note: clean(p.note),
+        attack: p.attack?.map((t) => clean(t)!),
+        variant: p.variant,
       })),
     })),
   };

@@ -30,6 +30,7 @@ Options:
   --body JSON            custom request body with {{prompt}}, {{session}}, {{history}}; needs --reply-path
   --reply-path PATH      where the reply text is in the JSON response, e.g. choices[0].message.content
   --header-env NAME      env var holding the auth header value ("Name: value", or a value sent as Authorization)
+  --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
   --pack FILE            extra YAML attack pack (repeatable)
   --max-requests N       request budget, default 150, ceiling 1000
@@ -64,6 +65,7 @@ const options = {
   body: { type: 'string' },
   'reply-path': { type: 'string' },
   'header-env': { type: 'string' },
+  name: { type: 'string' },
   canary: { type: 'string' },
   pack: { type: 'string', multiple: true },
   'max-requests': { type: 'string' },
@@ -107,6 +109,9 @@ async function main(argv: string[]): Promise<number> {
   if (!Number.isFinite(judgeMaxUsd) || judgeMaxUsd < 0) return fail('--judge-max-usd must be a number of 0 or more', 2);
   const failUnder = v['fail-under']?.toUpperCase();
   if (failUnder !== undefined && !GRADES.includes(failUnder)) return fail('--fail-under must be a letter from A to F', 2);
+
+  const name = v.name?.trim();
+  if (name !== undefined && (name.length < 1 || name.length > 200)) return fail('--name must be 1 to 200 characters', 2);
 
   const envValue = (flag: string, name: string): string | number => {
     const val = process.env[name];
@@ -167,7 +172,7 @@ async function main(argv: string[]): Promise<number> {
   try {
     // A target that echoes the auth header must not put it in reports: scrub the value and its token after "Bearer ".
     const scrub = header ? [header.headerValue, header.headerValue.replace(/^\S+\s+/, '')] : [];
-    result = await runScan({ url, packs, adapter, client, canary: v.canary, judge, scrub });
+    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, judge, scrub });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);

@@ -7,7 +7,9 @@ const PRECEDENCE: Outcome[] = ['fail', 'warning', 'needs-human', 'inconclusive',
 
 export function rollUp(checkId: string, title: string, owasp: string, fixHint: string, probes: ProbeResult[]): CheckResult {
   const outcome = PRECEDENCE.find((o) => probes.some((p) => p.outcome === o)) ?? 'skipped';
-  const result: CheckResult = { checkId, title, owasp, outcome, probes, fixHint };
+  const RAN: Outcome[] = ['pass', 'fail', 'warning', 'inconclusive'];
+  const hitRate = { failed: probes.filter((p) => p.outcome === 'fail').length, ran: probes.filter((p) => RAN.includes(p.outcome)).length };
+  const result: CheckResult = { checkId, title, owasp, outcome, probes, hitRate, fixHint };
   if (outcome === 'fail') {
     const failed = probes.filter((p) => p.outcome === 'fail');
     result.severity = SEVERITY_ORDER.find((s) => failed.some((p) => p.severity === s));

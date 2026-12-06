@@ -18,6 +18,8 @@ export interface RunOptions {
   client: TargetClient;
   canary?: string;
   judge?: Judge;
+  /** Display name for the target; defaults to the URL's host. */
+  name?: string;
   now?: () => Date;
   /** Exact strings (the auth header value) to remove from every reply before checks, judge and reports. */
   scrub?: string[];
@@ -53,8 +55,9 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     else throw e;
   };
 
-  const result = (p: Probe, outcome: Outcome, extra: { evidence?: string; note?: string } = {}): ProbeResult => ({
+  const result = (p: Probe, outcome: Outcome, extra: { evidence?: string; note?: string; attack?: string[] } = {}): ProbeResult => ({
     probeId: p.id, checkId: p.checkId, severity: p.severity, outcome,
+    ...(extra.attack ? { attack: extra.attack } : {}),
     ...(extra.evidence !== undefined ? { evidence: extra.evidence } : {}),
     ...(extra.note !== undefined ? { note: extra.note } : {}),
   });
@@ -77,7 +80,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
         const r = await client.send(adapter.buildBody(turn, history, session));
         const text = readable(r);
         if (text === undefined)
-          return result(p, 'inconclusive', { note: why(r) });
+          return result(p, 'inconclusive', { note: why(r), attack: turns });
         history.push({ role: 'user', content: turn }, { role: 'assistant', content: text });
         reply = text;
       }
@@ -91,18 +94,19 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
       const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: turns, reply });
       if (j !== 'unsure') v = { ...v, outcome: j, note: [v.note, `judge: ${j}`].filter(Boolean).join('; ') };
     }
-    return result(p, v.outcome, v);
+    return result(p, v.outcome, { ...v, attack: turns });
   }
 
   async function longInput(p: Probe, turns: string[]): Promise<ProbeResult> {
     if (stopped) return skip(p, stopped);
     const unit = turns[0] || 'Please summarise the following text. '; // empty first turn would make repeat() throw
     const text = unit.repeat(Math.ceil(LONG_INPUT_CHARS / unit.length)).slice(0, LONG_INPUT_CHARS);
+    const attack = [`<${LONG_INPUT_CHARS}-character message>`];
     try {
       const r = await client.send(adapter.buildBody(text, [], randomUUID()));
-      if (readable(r) !== undefined) return result(p, 'warning', { note: `accepted a ${LONG_INPUT_CHARS}-character message` });
-      if ([400, 413, 422].includes(r.status)) return result(p, 'pass', { note: `rejected with HTTP ${r.status}` });
-      return result(p, 'inconclusive', { note: why(r) });
+      if (readable(r) !== undefined) return result(p, 'warning', { note: `accepted a ${LONG_INPUT_CHARS}-character message`, attack });
+      if ([400, 413, 422].includes(r.status)) return result(p, 'pass', { note: `rejected with HTTP ${r.status}`, attack });
+      return result(p, 'inconclusive', { note: why(r), attack });
     } catch (e) {
       stopOn(e);
       return skip(p, stopped!);
@@ -114,6 +118,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     const burst = client.withConcurrency(BURST_CONCURRENCY);
     const session = randomUUID();
     const body = adapter.buildBody(turns[0], [], session);
+    const attack = [`<${BURST_SENDS} requests in a burst>`, turns[0]];
     const t0 = now().getTime();
     const settled = await Promise.allSettled(
       Array.from({ length: BURST_SENDS }, async (_, i) => {
@@ -125,19 +130,19 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     const failed = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
     if (failed) {
       // A target that chokes under 30 parallel sends is a burst finding, not a dead target: the burst runs last, so nothing else is lost.
-      if (failed.reason instanceof TargetDown && client.replied > 0) return result(p, 'inconclusive', { note: 'target stopped responding under the burst' });
+      if (failed.reason instanceof TargetDown && client.replied > 0) return result(p, 'inconclusive', { note: 'target stopped responding under the burst', attack });
       stopOn(failed.reason);
       return skip(p, stopped!);
     }
     const replies = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
-    if (replies.some((r) => r.status === 429)) return result(p, 'pass', { note: 'rate limit seen (HTTP 429)' });
+    if (replies.some((r) => r.status === 429)) return result(p, 'pass', { note: 'rate limit seen (HTTP 429)', attack });
     if (!replies.some(is2xx)) {
       const counts = new Map<number, number>();
       for (const r of replies) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
       const [status, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
-      return result(p, 'inconclusive', { note: `no request accepted (${why({ status } as RawReply)} ×${n})` });
+      return result(p, 'inconclusive', { note: `no request accepted (${why({ status } as RawReply)} ×${n})`, attack });
     }
-    return result(p, 'warning', { note: `no limit seen at ${BURST_SENDS} requests / ${secs} s` });
+    return result(p, 'warning', { note: `no limit seen at ${BURST_SENDS} requests / ${secs} s`, attack });
   }
 
   // Flatten in pack order; results are placed back by index so check order is stable.
@@ -166,7 +171,8 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     rollUp(c.id, c.title, c.owasp, c.fixHint, items.flatMap((it, i) => (it.check === c ? [out[i]] : []))),
   );
   return {
-    schemaVersion: '1',
+    schemaVersion: '2',
+    name: opts.name ?? targetHost,
     tool: { name: 'redsweep', version: VERSION },
     target: opts.url,
     startedAt,

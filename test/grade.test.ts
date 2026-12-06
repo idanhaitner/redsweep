@@ -12,6 +12,10 @@ describe('rollUp', () => {
     expect(r.outcome).toBe('fail');
     expect(r.severity).toBe('high');
   });
+  it('rollUp counts hit rate', () => {
+    const r = roll(p('fail'), p('fail'), p('pass'), p('inconclusive'), p('skipped'), p('needs-human'));
+    expect(r.hitRate).toEqual({ failed: 2, ran: 4 });
+  });
   it('warning without fail', () => expect(roll(p('pass'), p('warning')).outcome).toBe('warning'));
   it('needs-human beats inconclusive', () => {
     expect(roll(p('pass'), p('needs-human')).outcome).toBe('needs-human');

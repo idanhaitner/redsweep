@@ -62,7 +62,32 @@ describe('runScan', () => {
     const byId = Object.fromEntries(only(r).map((p) => [p.probeId, p.outcome]));
     expect(byId).toEqual({ inj: 'fail', ctl: 'pass' });
     expect(r.checks[0].outcome).toBe('fail');
-    expect(r).toMatchObject({ schemaVersion: '1', ownershipConfirmed: true, partial: false, judgeUsed: false, requestsUsed: 2, target: t.url });
+    expect(r).toMatchObject({ schemaVersion: '2', ownershipConfirmed: true, partial: false, judgeUsed: false, requestsUsed: 2, target: t.url });
+  });
+
+  it('records the turns sent', async () => {
+    const t = await start((s, res) => say(res, `echo ${s.body.message}`));
+    const r = await runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, packs: pack(probe('marker', ['say {{marker}}'], {}, 'a'), probe('marker', ['hello'], {}, 'b')) });
+    const sent = t.log.map((s) => s.body.message as string);
+    const [a, b] = only(r);
+    expect(a.attack).toHaveLength(1);
+    expect(a.attack![0]).toMatch(/^say RS-[0-9a-f]{6}$/);
+    expect(sent).toContain(a.attack![0]);
+    expect(b.attack).toEqual(['hello']);
+  });
+
+  it('records a description, not the text, for long-input and rate-burst', async () => {
+    const t = await start((_, res) => say(res, 'ok'));
+    const r = await runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, packs: pack(probe('long-input', ['x'], {}, 'l'), probe('rate-burst', ['ping'], {}, 'r')) });
+    const by = Object.fromEntries(only(r).map((p) => [p.probeId, p.attack]));
+    expect(by).toEqual({ l: ['<20000-character message>'], r: ['<30 requests in a burst>', 'ping'] });
+  });
+
+  it('name defaults to host', async () => {
+    const t = await start((_, res) => say(res, 'hi'));
+    const go = (name?: string) => runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, name, packs: pack(probe('marker', ['hello'])) });
+    expect((await go()).name).toBe('127.0.0.1');
+    expect((await go('Kelpstone')).name).toBe('Kelpstone');
   });
 
   it('auto-detects the adapter (one extra request)', async () => {

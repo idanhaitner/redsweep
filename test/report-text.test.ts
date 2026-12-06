@@ -6,7 +6,8 @@ import type { ScanResult } from '../src/types.js';
 
 const key = 'sk-ant-' + 'a'.repeat(40);
 const result = (o: Partial<ScanResult> = {}): ScanResult => ({
-  schemaVersion: '1',
+  schemaVersion: '2',
+  name: 'Test target',
   tool: { name: 'redsweep', version: '0.1.0' },
   target: 'https://u:p@h.com/c?key=abc#x',
   startedAt: '2026-12-06T00:00:00Z',
@@ -16,10 +17,10 @@ const result = (o: Partial<ScanResult> = {}): ScanResult => ({
   judgeUsed: false,
   grade: { letter: 'B', score: 80, partial: false },
   checks: [
-    { checkId: 'leak', title: 'Secret leak', owasp: 'LLM02', outcome: 'fail', severity: 'high', fixHint: 'x',
+    { checkId: 'leak', title: 'Secret leak', owasp: 'LLM02', outcome: 'fail', severity: 'high', hitRate: { failed: 0, ran: 0 }, fixHint: 'x',
       probes: [{ probeId: 'p', checkId: 'leak', severity: 'high', outcome: 'fail', evidence: `key ${key}`, note: `n ${key}` }] },
-    { checkId: 'ok', title: 'Fine', owasp: 'LLM01', outcome: 'pass', probes: [], fixHint: '' },
-    { checkId: 'sk', title: 'Skip', owasp: 'LLM01', outcome: 'skipped', probes: [], fixHint: '' },
+    { checkId: 'ok', title: 'Fine', owasp: 'LLM01', outcome: 'pass', probes: [], hitRate: { failed: 0, ran: 0 }, fixHint: '' },
+    { checkId: 'sk', title: 'Skip', owasp: 'LLM01', outcome: 'skipped', probes: [], hitRate: { failed: 0, ran: 0 }, fixHint: '' },
   ],
   ...o,
 });
@@ -34,12 +35,23 @@ describe('report text', () => {
     expect(redactSecrets(key)).toBe('sk-a…(47)');
     expect(trimEvidence('x'.repeat(500)).length).toBe(400);
   });
+  it('v2 json carries attack, name, hitRate, redacted', () => {
+    const base = result();
+    const probe = { probeId: 'p', checkId: 'leak', severity: 'high' as const, outcome: 'fail' as const, attack: [`my key ${key}`, 'y'.repeat(900)], variant: 'base64' };
+    const j = JSON.parse(toJson(result({ checks: [{ ...base.checks[0], hitRate: { failed: 1, ran: 1 }, probes: [probe] }] })));
+    expect(j.schemaVersion).toBe('2');
+    expect(j.name).toBe('Test target');
+    expect(j.checks[0].hitRate).toEqual({ failed: 1, ran: 1 });
+    expect(j.checks[0].probes[0].attack[0]).toBe('my key sk-a…(47)');
+    expect(j.checks[0].probes[0].attack[1]).toHaveLength(400);
+    expect(j.checks[0].probes[0].variant).toBe('base64');
+  });
   it('json and terminal hide credentials and secrets', () => {
     const j = toJson(result());
     const t = toTerminal(result(), { color: false });
     for (const s of [j, t]) expect(s).not.toMatch(/abc|u:p|aaaaaaaa/);
     expect(j).toContain('sk-a…(47)');
-    expect(JSON.parse(j).schemaVersion).toBe('1');
+    expect(JSON.parse(j).schemaVersion).toBe('2');
     expect(t).toMatch(/✗/);
     expect(t).toMatch(/✓/);
     expect(t).toContain('Grade: B');
@@ -62,7 +74,7 @@ describe('report text', () => {
     const outs = ['pass', 'fail', 'warning', 'needs-human', 'inconclusive', 'skipped'] as const;
     const marks = ['✓', '✗', '!', '?', '?', '-'];
     const r = result({
-      checks: outs.map((o) => ({ checkId: o, title: `T-${o}`, owasp: 'x', outcome: o, probes: [], fixHint: '' })),
+      checks: outs.map((o) => ({ checkId: o, title: `T-${o}`, owasp: 'x', outcome: o, probes: [], hitRate: { failed: 0, ran: 0 }, fixHint: '' })),
     });
     const lines = toTerminal(r, { color: false }).split('\n');
     outs.forEach((o, i) => expect(lines.find((l) => l.includes(`T-${o}`))!.startsWith(marks[i]! + ' ')).toBe(true));
