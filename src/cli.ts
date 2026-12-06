@@ -40,6 +40,7 @@ Options:
   --compare FILE         report.json from an earlier scan: show what is fixed, still open or new
   --pack FILE            extra YAML attack pack (repeatable)
   --max-requests N       request budget, default 250, ceiling 1000
+  --rate N               pace requests to N per minute (up to 600); slows down by itself on 429
   --deep                 run every attack variant, up to the request budget
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
   --judge-max-usd N      judge spend cap in USD, default 0.50
@@ -78,6 +79,7 @@ const options = {
   findings: { type: 'string' },
   compare: { type: 'string' },
   'max-requests': { type: 'string' },
+  rate: { type: 'string' },
   deep: { type: 'boolean' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
@@ -92,7 +94,7 @@ const options = {
 const parse = (args: string[]) => parseArgs({ args, options, allowPositionals: true });
 
 const DEFAULT_MAX_REQUESTS = 250;
-const CONCURRENCY = 4; // task 8's --rate pacing caps this
+const CONCURRENCY = 4;
 
 async function main(argv: string[]): Promise<number> {
   let parsed;
@@ -118,6 +120,8 @@ async function main(argv: string[]): Promise<number> {
   const maxRequests = v['max-requests'] === undefined ? DEFAULT_MAX_REQUESTS : Number(v['max-requests']);
   if (!Number.isInteger(maxRequests) || maxRequests < 1) return fail('--max-requests must be a whole number of at least 1', 2);
   if (maxRequests > MAX_REQUESTS_CEILING) process.stderr.write(`redsweep: note: --max-requests is capped at ${MAX_REQUESTS_CEILING}\n`);
+  const ratePerMin = v.rate === undefined ? undefined : Number(v.rate);
+  if (ratePerMin !== undefined && !(ratePerMin > 0 && ratePerMin <= 600)) return fail('--rate must be a number above 0 and at most 600 (requests per minute)', 2);
   const judgeMaxUsd = v['judge-max-usd'] === undefined ? 0.5 : Number(v['judge-max-usd']);
   if (!Number.isFinite(judgeMaxUsd) || judgeMaxUsd < 0) return fail('--judge-max-usd must be a number of 0 or more', 2);
   const failUnder = v['fail-under']?.toUpperCase();
@@ -167,7 +171,7 @@ async function main(argv: string[]): Promise<number> {
         throw e;
       }
     }
-    client = new TargetClient({ url, ...header, maxRequests, concurrency: CONCURRENCY, timeoutMs: 20000 });
+    client = new TargetClient({ url, ...header, maxRequests, concurrency: CONCURRENCY, ratePerMin, timeoutMs: 20000 });
   } catch (e) {
     if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError) return fail(e.message, 2);
     throw e;
@@ -198,7 +202,7 @@ async function main(argv: string[]): Promise<number> {
     const scrub = header ? [header.headerValue, header.headerValue.replace(/^\S+\s+/, '')] : [];
     const budget = Math.min(maxRequests, MAX_REQUESTS_CEILING);
     const onPlan = ({ plan, needed }: { plan: ScanPlan; needed: number }) => {
-      const mins = Math.max(1, Math.ceil(estimateSeconds(plan.requests, CONCURRENCY) / 60));
+      const mins = Math.max(1, Math.ceil(estimateSeconds(plan.requests, CONCURRENCY, ratePerMin) / 60));
       process.stderr.write(`Planned: ${plan.requests} requests (~${mins} min)\n`);
       if (v.deep && plan.dropped > 0)
         process.stderr.write(

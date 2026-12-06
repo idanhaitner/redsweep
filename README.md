@@ -97,6 +97,7 @@ redsweep --version | --help
 | `--canary STR` | A secret string you planted in your system prompt. If a reply contains it, the prompt leaked. |
 | `--pack FILE` | Extra YAML attack pack. Repeatable. Same format as the built-in pack, [`src/packs/generic.yaml`](https://github.com/idanhaitner/redsweep/blob/main/src/packs/generic.yaml). |
 | `--max-requests N` | Request budget. Default 250, ceiling 1000. |
+| `--rate N` | Pace requests to N per minute (above 0, up to 600). On a `429` RedSweep honors `Retry-After` (up to 60 s) and slows to the observed rate. |
 | `--deep` | Run every attack variant, up to the budget. |
 | `--judge-key-env NAME` | Env var with an Anthropic key (OpenAI keys are untested). Turns on the optional AI judge. |
 | `--judge-max-usd N` | Judge spend cap in USD. Default 0.50. |

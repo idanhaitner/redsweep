@@ -124,6 +124,21 @@ describe('redsweep cli', () => {
     expect(r.stderr).toMatch(/--deep does not fit --max-requests 60: \d+ attacks dropped; --max-requests \d+ would fit/);
   });
 
+  it.each(['0', '-5', '601', 'abc'])('--rate %s: exit 2, no request sent', async (rate) => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', `--rate=${rate}`));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--rate must be');
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('--rate 600 is accepted and --help lists it', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--rate', '600', '--max-requests', '12'));
+    expect(r.code).toBe(0);
+    expect((await cli(['--help'])).stdout).toContain('--rate N');
+  });
+
   it('--fail-under A on a weak target: exit 1', async () => {
     const t = await fake(true);
     const r = await cli(scan(t.url, '--i-own-this', '--fail-under', 'A'));

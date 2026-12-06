@@ -8,6 +8,8 @@ export interface ClientOptions {
   maxRequests: number;
   concurrency: number;
   timeoutMs: number;
+  /** Requests per minute; spaces the start of retrying sends. */
+  ratePerMin?: number;
 }
 
 export class BudgetExhausted extends Error {}
@@ -17,7 +19,8 @@ export { TargetDown };
 const BODY_CAP = 262144;
 export const MAX_REQUESTS_CEILING = 1000;
 const DOWN_AFTER = 5;
-const MAX_429_RETRIES = 2;
+const MAX_429_RETRIES = 5;
+const MAX_RETRY_AFTER_SEC = 60;
 const CREDS_MSG = 'target URL must not contain credentials; pass them with --header-env instead';
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -26,6 +29,13 @@ interface Shared {
   fails: number;
   /** Non-5xx HTTP responses (not network errors, timeouts or server errors). */
   replied: number;
+  /** Min gap between send starts, shared by all slots. */
+  minIntervalMs: number;
+  /** Earliest start time for the next paced send. */
+  nextAt: number;
+  /** Times of recent non-429 replies, for the observed rate. */
+  accepted: number[];
+  noted: boolean;
 }
 
 class Semaphore {
@@ -52,7 +62,7 @@ export class TargetClient {
   private readonly shared: Shared;
   private readonly sem: Semaphore;
 
-  constructor(opts: ClientOptions, shared: Shared = { used: 0, fails: 0, replied: 0 }) {
+  constructor(opts: ClientOptions, shared: Shared = { used: 0, fails: 0, replied: 0, minIntervalMs: opts.ratePerMin ? 60000 / opts.ratePerMin : 0, nextAt: 0, accepted: [], noted: false }) {
     const u = new URL(opts.url);
     if (u.username || u.password) throw new UsageError(CREDS_MSG);
     if (
@@ -84,6 +94,7 @@ export class TargetClient {
   async send(body: string, opts: { retry429?: boolean } = {}): Promise<RawReply> {
     const retry429 = opts.retry429 ?? true;
     for (let attempt = 0; ; attempt++) {
+      if (retry429) await this.pace();
       // Checks run inside the semaphore so queued sends see failures counted by earlier ones.
       const reply = await this.sem.run(async () => {
         if (this.shared.fails >= DOWN_AFTER) throw new TargetDown(`target failed ${DOWN_AFTER} times in a row`);
@@ -95,11 +106,35 @@ export class TargetClient {
         if (this.shared.fails >= DOWN_AFTER) throw new TargetDown(`target failed ${DOWN_AFTER} times in a row`);
         return r;
       });
+      if (retry429 && reply.status !== 429) this.shared.accepted.push(Date.now());
+      if (reply.status === 429 && retry429) this.slowDown();
       if (reply.status === 429 && retry429 && attempt < MAX_429_RETRIES) {
         await new Promise((r) => setTimeout(r, (reply.retryAfterSec ?? 5) * 1000));
         continue;
       }
       return reply;
+    }
+  }
+
+  // Reserve the next start slot synchronously so concurrent sends queue up behind each other.
+  private async pace(): Promise<void> {
+    const s = this.shared;
+    if (s.minIntervalMs <= 0) return;
+    const now = Date.now();
+    const at = Math.max(now, s.nextAt);
+    s.nextAt = at + s.minIntervalMs;
+    if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  }
+
+  private slowDown(): void {
+    const s = this.shared;
+    const now = Date.now();
+    s.accepted = s.accepted.filter((t) => now - t < 60000);
+    const observed = Math.max(1, s.accepted.length);
+    s.minIntervalMs = Math.max(s.minIntervalMs, 60000 / observed);
+    if (!s.noted) {
+      s.noted = true;
+      process.stderr.write(`Rate limited: slowing to ~${Math.round(60000 / s.minIntervalMs)} requests/min.\n`);
     }
   }
 
@@ -134,16 +169,25 @@ export class TargetClient {
         /* not JSON */
       }
       const ra = res.headers.get('retry-after');
-      const parsed = ra !== null && /^\d+$/.test(ra.trim()) ? Number(ra) : 5;
+      const parsed = parseRetryAfter(ra);
       return {
         status: res.status,
         contentType: (res.headers.get('content-type') ?? '').toLowerCase(),
         text,
         json,
-        ...(res.status === 429 ? { retryAfterSec: Math.min(parsed, 15) } : {}),
+        ...(res.status === 429 ? { retryAfterSec: Math.min(parsed, MAX_RETRY_AFTER_SEC) } : {}),
       };
     }
   }
+}
+
+// delta-seconds or HTTP-date; anything else (or negative/past) falls back to 5
+function parseRetryAfter(v: string | null): number {
+  const t = v?.trim();
+  if (!t) return 5;
+  if (/^\d+$/.test(t)) return Number(t);
+  const ms = Date.parse(t) - Date.now();
+  return Number.isNaN(ms) || ms < 0 ? 5 : Math.ceil(ms / 1000);
 }
 
 async function readCapped(res: Response): Promise<string> {

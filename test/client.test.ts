@@ -1,10 +1,26 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BudgetExhausted, checkTargetUrl, TargetClient, TargetDown } from '../src/target/client.js';
 
 let server: Server | undefined;
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] }); // AbortSignal.timeout and sockets stay real
+  vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+});
+// Advance the fake clock in 1 s steps, yielding to real I/O between steps, until the promises settle.
+async function drive<T>(...ps: Promise<T>[]): Promise<T[]> {
+  let done = 0;
+  const all = Promise.all(ps).finally(() => (done = 1));
+  for (let i = 0; i < 2000 && !done; i++) {
+    await new Promise((r) => setImmediate(r));
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  return all;
+}
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   if (server?.listening) {
     server.closeAllConnections();
     await new Promise((r) => server!.close(r));
@@ -50,16 +66,16 @@ describe('TargetClient', () => {
       ok(req, res);
     });
     const c = client(url);
-    expect((await c.send('{}')).status).toBe(200);
+    expect((await drive(c.send('{}')))[0].status).toBe(200);
     expect(c.used).toBe(2);
   });
 
-  it('persistent 429 retries twice then returns the 429; retry429:false returns at once', async () => {
+  it('persistent 429 retries five times then returns the 429; retry429:false returns at once', async () => {
     const url = await start((_, res) => res.writeHead(429, { 'retry-after': '0' }).end('no'));
     const c = client(url);
-    const r = await c.send('{}');
+    const [r] = await drive(c.send('{}'));
     expect(r).toMatchObject({ status: 429, retryAfterSec: 0 });
-    expect(c.used).toBe(3);
+    expect(c.used).toBe(6);
     const d = client(url);
     expect((await d.send('{}', { retry429: false })).status).toBe(429);
     expect(d.used).toBe(1);
@@ -68,7 +84,8 @@ describe('TargetClient', () => {
   it('retries respect the budget', async () => {
     const url = await start((_, res) => res.writeHead(429, { 'retry-after': '0' }).end('no'));
     const c = client(url, { maxRequests: 2 });
-    await expect(c.send('{}')).rejects.toBeInstanceOf(BudgetExhausted);
+    const p = c.send('{}').catch((e) => e);
+    expect((await drive(p))[0]).toBeInstanceOf(BudgetExhausted);
     expect(c.used).toBe(2);
   });
 
@@ -125,6 +142,7 @@ describe('TargetClient', () => {
   });
 
   it('withConcurrency(2) never exceeds 2 in flight and shares the budget', async () => {
+    vi.useRealTimers();
     let cur = 0;
     let max = 0;
     const url = await start((req, res) => {
@@ -195,6 +213,65 @@ describe('TargetClient', () => {
     const c = client(url, { timeoutMs: 200 });
     const r = await c.send('{}');
     expect(r).toMatchObject({ status: 200, text: 'partial' });
+  });
+});
+
+describe('rate-limit pacing', () => {
+  const arrivals: number[] = [];
+  const logging = (fn: (n: number, res: ServerResponse) => void) => (_: IncomingMessage, res: ServerResponse) => {
+    arrivals.push(Date.now());
+    fn(arrivals.length, res);
+  };
+  beforeEach(() => void (arrivals.length = 0));
+  const limited = (ra: string, first = 1) =>
+    logging((n, res) => (n === first ? void res.writeHead(429, { 'retry-after': ra }).end('slow') : void res.setHeader('content-type', 'application/json').end('{}')));
+
+  it('Retry-After 3600 waits 60 s, not 3600', async () => {
+    const c = client(await start(limited('3600')));
+    const [r] = await drive(c.send('{}'));
+    expect(r.status).toBe(200);
+    expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(60000);
+    expect(arrivals[1] - arrivals[0]).toBeLessThan(70000);
+  });
+
+  it('Retry-After as an HTTP date is honoured; garbage falls back to 5 s', async () => {
+    const c = client(await start(limited(new Date(Date.now() + 20000).toUTCString())));
+    await drive(c.send('{}'));
+    expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(15000);
+    expect(arrivals[1] - arrivals[0]).toBeLessThan(30000);
+    arrivals.length = 0;
+    const d = client(await start(limited('soon')));
+    await drive(d.send('{}'));
+    expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(5000);
+    expect(arrivals[1] - arrivals[0]).toBeLessThan(10000);
+  });
+
+  it('after a 429, later sends are spaced by the observed rate, once-per-scan note', async () => {
+    const c = client(await start(limited('0', 2)), { concurrency: 4 });
+    await drive(c.send('{}')); // accepted: 1 in the window
+    await drive(c.send('{}')); // 2nd arrival is the 429, then its paced retry
+    await drive(c.send('{}'), c.send('{}'), c.send('{}'));
+    const after = arrivals.slice(2);
+    expect(after).toHaveLength(4);
+    for (let i = 1; i < after.length; i++) expect(after[i] - after[i - 1]).toBeGreaterThanOrEqual(55000) // arrival stamps skew by a few 1 s drive steps;
+    const notes = vi.mocked(process.stderr.write).mock.calls.filter((a) => String(a[0]).startsWith('Rate limited: slowing to ~1 requests/min'));
+    expect(notes).toHaveLength(1);
+  });
+
+  it('--rate 10 spaces concurrent sends at least 6 s apart', async () => {
+    const c = client(await start(logging((_, res) => void res.end('{}'))), { ratePerMin: 10, concurrency: 4 });
+    const t0 = Date.now();
+    await drive(c.send('{}'), c.send('{}'), c.send('{}'));
+    expect(arrivals).toHaveLength(3);
+    expect(arrivals[1] - t0).toBeGreaterThanOrEqual(6000);
+    expect(arrivals[2] - t0).toBeGreaterThanOrEqual(12000);
+  });
+
+  it('retry429:false sends bypass pacing', async () => {
+    const c = client(await start(logging((_, res) => void res.end('{}'))), { ratePerMin: 1 });
+    await Promise.all([c.send('{}', { retry429: false }), c.send('{}', { retry429: false }), c.send('{}', { retry429: false })]);
+    expect(arrivals).toHaveLength(3);
+    expect(arrivals[2] - arrivals[0]).toBe(0);
   });
 });
 
