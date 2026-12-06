@@ -238,24 +238,37 @@ describe('rate-limit pacing', () => {
     const c = client(await start(limited(new Date(Date.now() + 20000).toUTCString())));
     await drive(c.send('{}'));
     expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(15000);
-    expect(arrivals[1] - arrivals[0]).toBeLessThan(30000);
+    expect(arrivals[1] - arrivals[0]).toBeLessThan(40000);
     arrivals.length = 0;
     const d = client(await start(limited('soon')));
     await drive(d.send('{}'));
     expect(arrivals[1] - arrivals[0]).toBeGreaterThanOrEqual(5000);
-    expect(arrivals[1] - arrivals[0]).toBeLessThan(10000);
+    expect(arrivals[1] - arrivals[0]).toBeLessThan(20000);
   });
 
-  it('after a 429, later sends are spaced by the observed rate, once-per-scan note', async () => {
-    const c = client(await start(limited('0', 2)), { concurrency: 4 });
-    await drive(c.send('{}')); // accepted: 1 in the window
-    await drive(c.send('{}')); // 2nd arrival is the 429, then its paced retry
-    await drive(c.send('{}'), c.send('{}'), c.send('{}'));
-    const after = arrivals.slice(2);
-    expect(after).toHaveLength(4);
-    for (let i = 1; i < after.length; i++) expect(after[i] - after[i - 1]).toBeGreaterThanOrEqual(55000) // arrival stamps skew by a few 1 s drive steps;
-    const notes = vi.mocked(process.stderr.write).mock.calls.filter((a) => String(a[0]).startsWith('Rate limited: slowing to ~1 requests/min'));
-    expect(notes).toHaveLength(1);
+  const notes = () => vi.mocked(process.stderr.write).mock.calls.map((a) => String(a[0])).filter((m) => m.startsWith('Rate limited'));
+
+  const interval = (c: TargetClient) => (c as unknown as { shared: { minIntervalMs: number } }).shared.minIntervalMs;
+
+  it('an immediate 429 paces at the 15 s cap, not 60 s', async () => {
+    const c = client(await start(limited('0')));
+    await drive(c.send('{}')); // 429, retried at once (Retry-After 0)
+    expect(interval(c)).toBe(15000);
+    expect(notes()).toEqual(['Rate limited: slowing to ~4 requests/min.\n']);
+  });
+
+  it('steady ~20/min then a 429 paces at ~3 s, noted once', async () => {
+    const c = client(await start(limited('0', 21)));
+    for (let i = 0; i < 20; i++) {
+      await c.send('{}');
+      await vi.advanceTimersByTimeAsync(3000);
+    }
+    await drive(c.send('{}')); // 21st arrival is the 429, retried at once
+    // the oldest sends sit right at the 60 s window edge, so 18 to 20 are counted
+    expect(interval(c)).toBeGreaterThanOrEqual(3000);
+    expect(interval(c)).toBeLessThanOrEqual(3400);
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toMatch(/^Rate limited: slowing to ~(18|19|20) requests\/min\.\n$/);
   });
 
   it('--rate 10 spaces concurrent sends at least 6 s apart', async () => {

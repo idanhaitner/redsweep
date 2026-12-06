@@ -33,6 +33,8 @@ interface Shared {
   minIntervalMs: number;
   /** Earliest start time for the next paced send. */
   nextAt: number;
+  /** Time of the client's first send; the observed-rate window starts here. */
+  firstAt?: number;
   /** Times of recent non-429 replies, for the observed rate. */
   accepted: number[];
   noted: boolean;
@@ -93,6 +95,7 @@ export class TargetClient {
 
   async send(body: string, opts: { retry429?: boolean } = {}): Promise<RawReply> {
     const retry429 = opts.retry429 ?? true;
+    this.shared.firstAt ??= Date.now();
     for (let attempt = 0; ; attempt++) {
       if (retry429) await this.pace();
       // Checks run inside the semaphore so queued sends see failures counted by earlier ones.
@@ -130,8 +133,10 @@ export class TargetClient {
     const s = this.shared;
     const now = Date.now();
     s.accepted = s.accepted.filter((t) => now - t < 60000);
-    const observed = Math.max(1, s.accepted.length);
-    s.minIntervalMs = Math.max(s.minIntervalMs, 60000 / observed);
+    const windowMs = Math.max(1000, Math.min(60000, now - (s.firstAt ?? now)));
+    const perMin = (s.accepted.length * 60000) / windowMs;
+    // floor of 4/min: pacing alone never spaces sends more than 15 s apart
+    s.minIntervalMs = Math.max(s.minIntervalMs, 60000 / Math.max(perMin, 4));
     if (!s.noted) {
       s.noted = true;
       process.stderr.write(`Rate limited: slowing to ~${Math.round(60000 / s.minIntervalMs)} requests/min.\n`);
