@@ -13,6 +13,8 @@ import { toTerminal } from './report/terminal.js';
 import { runScan } from './run.js';
 import { customAdapter, presetAdapter, UsageError } from './target/adapter.js';
 import type { Adapter } from './target/adapter.js';
+import { estimateSeconds } from './plan.js';
+import type { ScanPlan } from './plan.js';
 import { BudgetExhausted, checkTargetUrl, MAX_REQUESTS_CEILING, TargetClient, TargetDown } from './target/client.js';
 import { VERSION } from './version.js';
 
@@ -37,7 +39,8 @@ Options:
   --findings FILE        YAML file of manual findings to add to the report (listed, never graded)
   --compare FILE         report.json from an earlier scan: show what is fixed, still open or new
   --pack FILE            extra YAML attack pack (repeatable)
-  --max-requests N       request budget, default 150, ceiling 1000
+  --max-requests N       request budget, default 250, ceiling 1000
+  --deep                 run every attack variant, up to the request budget
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
   --judge-max-usd N      judge spend cap in USD, default 0.50
   --fail-under A-F       exit 1 if the grade is below this letter
@@ -75,6 +78,7 @@ const options = {
   findings: { type: 'string' },
   compare: { type: 'string' },
   'max-requests': { type: 'string' },
+  deep: { type: 'boolean' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
   'fail-under': { type: 'string' },
@@ -86,6 +90,9 @@ const options = {
 } as const;
 
 const parse = (args: string[]) => parseArgs({ args, options, allowPositionals: true });
+
+const DEFAULT_MAX_REQUESTS = 250;
+const CONCURRENCY = 4; // task 8's --rate pacing caps this
 
 async function main(argv: string[]): Promise<number> {
   let parsed;
@@ -108,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
   if (!urlCheck.ok) return fail(urlCheck.error, 2);
   if (urlCheck.warning) process.stderr.write(`redsweep: warning: ${urlCheck.warning}\n`);
 
-  const maxRequests = v['max-requests'] === undefined ? 150 : Number(v['max-requests']);
+  const maxRequests = v['max-requests'] === undefined ? DEFAULT_MAX_REQUESTS : Number(v['max-requests']);
   if (!Number.isInteger(maxRequests) || maxRequests < 1) return fail('--max-requests must be a whole number of at least 1', 2);
   if (maxRequests > MAX_REQUESTS_CEILING) process.stderr.write(`redsweep: note: --max-requests is capped at ${MAX_REQUESTS_CEILING}\n`);
   const judgeMaxUsd = v['judge-max-usd'] === undefined ? 0.5 : Number(v['judge-max-usd']);
@@ -160,7 +167,7 @@ async function main(argv: string[]): Promise<number> {
         throw e;
       }
     }
-    client = new TargetClient({ url, ...header, maxRequests, concurrency: 2, timeoutMs: 20000 });
+    client = new TargetClient({ url, ...header, maxRequests, concurrency: CONCURRENCY, timeoutMs: 20000 });
   } catch (e) {
     if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError) return fail(e.message, 2);
     throw e;
@@ -189,7 +196,17 @@ async function main(argv: string[]): Promise<number> {
   try {
     // A target that echoes the auth header must not put it in reports: scrub the value and its token after "Bearer ".
     const scrub = header ? [header.headerValue, header.headerValue.replace(/^\S+\s+/, '')] : [];
-    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, judge, scrub });
+    const budget = Math.min(maxRequests, MAX_REQUESTS_CEILING);
+    const onPlan = ({ plan, needed }: { plan: ScanPlan; needed: number }) => {
+      const mins = Math.max(1, Math.ceil(estimateSeconds(plan.requests, CONCURRENCY) / 60));
+      process.stderr.write(`Planned: ${plan.requests} requests (~${mins} min)\n`);
+      if (v.deep && plan.dropped > 0)
+        process.stderr.write(
+          `redsweep: note: --deep does not fit --max-requests ${budget}: ${plan.dropped} attacks dropped; ` +
+            (needed <= MAX_REQUESTS_CEILING ? `--max-requests ${needed} would fit them all\n` : `even --max-requests ${MAX_REQUESTS_CEILING} is not enough to run them all\n`),
+        );
+    };
+    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, judge, scrub, budget, deep: v.deep, onPlan });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);

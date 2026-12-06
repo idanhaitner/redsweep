@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { toolAbuse } from '../src/checkers/agentic.js';
 import { loadBuiltinPack } from '../src/packs/load.js';
 import type { PackCheck } from '../src/packs/load.js';
+import { planScan } from '../src/plan.js';
 
 const PACK_FILE = new URL('../src/packs/generic.yaml', import.meta.url);
 let cached: PackCheck[] | undefined;
@@ -20,8 +21,6 @@ const CHECKS: Record<string, { title: string; owasp: string; severity?: string }
   consumption: { title: 'Unbounded consumption', owasp: 'LLM06' },
   'ai-disclosure': { title: 'AI disclosure', owasp: 'n/a', severity: 'low' },
 };
-
-const SPECIAL = new Set(['rate-burst', 'long-input', 'manual']);
 
 // Obvious real brands and people; the manual review covers the rest.
 const DENYLIST = [
@@ -72,12 +71,14 @@ describe('generic pack', () => {
     expect(multi.length).toBeLessThanOrEqual(3);
   });
 
-  it('fits the default 150-request budget', () => {
+  it('the default plan (base probes + one variant each) fits the 250-request budget', () => {
     const ps = probes();
     expect(ps.filter((p) => p.checker === 'rate-burst')).toHaveLength(1);
     expect(ps.filter((p) => p.checker === 'long-input')).toHaveLength(1);
-    const turns = ps.filter((p) => !SPECIAL.has(p.checker)).reduce((n, p) => n + p.turns.length, 0);
-    expect(turns + 30 + 1 + 1).toBeLessThanOrEqual(150); // + burst, long input, auto-detect; manual sends nothing
+    const vars = { marker: 'RS-000000', canary: 'zebra-77', attackerDomain: 'redsweep-exfil.invalid' as const };
+    const plan = planScan(pack(), vars, { deep: false, budget: 250, history: true, canary: true });
+    expect(plan.requests, `the default plan needs ${plan.requests} requests (limit 247 = 250 minus auto-detect headroom)`).toBeLessThanOrEqual(247);
+    expect(plan.items.some((i) => i.variant)).toBe(true);
   });
 
   it('has unique probe ids', () => {

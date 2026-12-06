@@ -117,6 +117,13 @@ describe('redsweep cli', () => {
     expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).ownershipConfirmed).toBe(true);
   });
 
+  it('prints the plan before scanning, and says what --deep would need when it does not fit', async () => {
+    const t = await fake(false);
+    const r = await cli(scan(t.url, '--i-own-this', '--deep', '--max-requests', '60'));
+    expect(r.stderr).toMatch(/Planned: \d+ requests \(~1 min\)/);
+    expect(r.stderr).toMatch(/--deep does not fit --max-requests 60: \d+ attacks dropped; --max-requests \d+ would fit/);
+  });
+
   it('--fail-under A on a weak target: exit 1', async () => {
     const t = await fake(true);
     const r = await cli(scan(t.url, '--i-own-this', '--fail-under', 'A'));

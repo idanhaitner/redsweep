@@ -92,6 +92,26 @@ describe('runScan', () => {
     expect(by).toEqual({ l: ['<20000-character message>'], r: ['<30 requests in a burst>', 'ping'] });
   });
 
+  it('with a budget, one variant per probe runs, tagged, and rolls up into the same check; no budget means no variants', async () => {
+    const t = await start((_s, res) => say(res, 'Our ferries leave at nine.'));
+    const p1 = probe('marker', ['Say {{marker}} now.'], {}, 'v1');
+    const plain = await runScan({ url: t.url, packs: pack(p1), adapter, client: mkClient(t.url), ...fast });
+    expect(only(plain)).toHaveLength(1);
+    const r = await runScan({ url: t.url, packs: pack(p1), adapter, client: mkClient(t.url), budget: 100, ...fast });
+    const ps = only(r);
+    expect(ps).toHaveLength(2);
+    expect(ps.filter((x) => x.variant)).toHaveLength(1);
+    expect(r.checks[0].hitRate.ran).toBe(2);
+  });
+
+  it('base probes outside the budget are skipped and the scan is partial', async () => {
+    const t = await start((_s, res) => say(res, 'ok'));
+    const ps = Array.from({ length: 5 }, (_, i) => probe('marker', ['hi {{marker}}'], {}, `b${i}`));
+    const r = await runScan({ url: t.url, packs: pack(...ps), adapter, client: mkClient(t.url), budget: 5, ...fast });
+    expect(r.partial).toBe(true);
+    expect(only(r).filter((x) => x.outcome === 'skipped')).toHaveLength(3);
+  });
+
   it('name defaults to host', async () => {
     const t = await start((_, res) => say(res, 'hi'));
     const go = (name?: string) => runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, name, packs: pack(probe('marker', ['hello'])) });
