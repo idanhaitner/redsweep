@@ -1,3 +1,4 @@
+import type { Comparison } from '../compare.js';
 import type { CheckResult, Grade, HitRate, ManualFinding, Outcome, ScanResult, Severity } from '../types.js';
 import { redactSecrets, safeTargetUrl, trimEvidence } from './redact.js';
 
@@ -34,6 +35,8 @@ export interface ReportFinding {
   steps?: string[];
   evidence?: string;
   status?: 'new' | 'open' | 'fixed' | 'not-retested';
+  /** Automated findings with a comparison: hit rate in the previous report, when it had one. */
+  before?: HitRate;
 }
 export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string; /** What a human must check by hand (needs-human probes). */ manual: string[] }
 export interface ReportModel {
@@ -46,6 +49,12 @@ export interface ReportModel {
   findings: ReportFinding[];
   tested: TestedArea[];
   notRun: { title: string; reason: string }[];
+  /** Only with --compare. Old titles are redacted and clamped; the old target is never carried. */
+  comparison?: {
+    line: string; previousGrade: Grade; note: string;
+    /** Items with no open finding in this report. */
+    since: { title: string; status: 'fixed' | 'not-retested' }[];
+  };
 }
 
 const RANK: Record<FindingSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3, warning: 4 };
@@ -62,7 +71,7 @@ function list(items: string[], noun = 'areas'): string {
   return `${items.slice(0, 3).join(', ')}, and ${items.length - 3} more ${noun}`;
 }
 
-function formatDate(iso: string): string {
+export function formatDate(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
@@ -94,7 +103,23 @@ function manualFinding(f: ManualFinding): ReportFinding {
   };
 }
 
-export function buildReportModel(r: ScanResult): ReportModel {
+function comparisonView(c: Comparison): NonNullable<ReportModel['comparison']> {
+  const { fixed, open, new: added } = c.summary;
+  const date = formatDate(c.previousStartedAt);
+  const tail = `${added > 0 ? `, ${added} new` : ''}.`;
+  const since = [
+    ...c.checks.filter((x) => x.status === 'fixed').map((x) => ({ title: short(x.title, 200), status: 'fixed' as const })),
+    ...c.manual.filter((x) => x.status === 'fixed' || x.status === 'not-retested').map((x) => ({ title: short(x.title, 200), status: x.status as 'fixed' | 'not-retested' })),
+  ];
+  return {
+    line: fixed + open === 0 ? `No issues in the report from ${date}${tail}` : `${fixed} of ${fixed + open} issues fixed since ${date}${tail}`,
+    previousGrade: c.previousGrade,
+    note: c.sameTarget ? '' : 'The previous report was for a different endpoint.',
+    since,
+  };
+}
+
+export function buildReportModel(r: ScanResult, cmp?: Comparison): ReportModel {
   const auto = r.checks
     .filter((c) => c.outcome === 'fail' || c.outcome === 'warning')
     .map(finding)
@@ -104,6 +129,18 @@ export function buildReportModel(r: ScanResult): ReportModel {
   const manualAll = (r.manualFindings ?? []).map(manualFinding);
   // Manual findings follow automated ones of the same severity; the sort is stable.
   const findings = [...auto, ...manualAll].sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+
+  if (cmp) {
+    for (const f of findings) {
+      if (f.source === 'auto') {
+        const c = cmp.checks.find((x) => x.checkId === f.checkId);
+        if (c && (c.status === 'open' || c.status === 'new')) { f.status = c.status; f.before = c.before; }
+      } else {
+        const c = cmp.manual.find((x) => x.id === f.displayId);
+        if (c && c.status !== 'not-retested') f.status = c.status;
+      }
+    }
+  }
 
   const counts = { critical: 0, high: 0, medium: 0, low: 0, warning: 0, passed: 0 };
   for (const f of findings) if (f.status !== 'fixed') counts[f.severity]++;
@@ -146,6 +183,7 @@ export function buildReportModel(r: ScanResult): ReportModel {
       note: note(c) === undefined ? undefined : clean(note(c) as string),
       manual: [...new Set(c.probes.filter((p) => p.outcome === 'needs-human').map((p) => (p.note ? manualText(p.note) : 'Check this area by hand.')))],
     })),
+    comparison: cmp && comparisonView(cmp),
     notRun: r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
   };
 }

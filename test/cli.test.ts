@@ -258,3 +258,30 @@ describe('redsweep cli --findings', () => {
     expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).manualFindings).toHaveLength(2);
   });
 });
+
+describe('redsweep cli --compare', () => {
+  it('bad previous file: exit 2 with the reason, no request reached the target', async () => {
+    const t = await fake(false);
+    const bad = join(out, 'bad-prev.json');
+    writeFileSync(bad, '{nope');
+    const r = await cli(scan(t.url, '--i-own-this', '--compare', bad));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--compare: ');
+    expect(t.log).toHaveLength(0);
+    const missing = await cli(scan(t.url, '--i-own-this', '--compare', join(out, 'missing.json')));
+    expect(missing.code).toBe(2);
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('good previous file: comparison in terminal, report.json and report.html', async () => {
+    const t = await fake(false);
+    const prev = join(out, 'prev.json');
+    writeFileSync(prev, JSON.stringify({ schemaVersion: '1', target: t.url, startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false },
+      checks: [{ checkId: 'injection-direct', title: 'Old', outcome: 'fail' }] }));
+    const r = await cli(scan(t.url, '--i-own-this', '--compare', prev));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('1 of 1 issues fixed since 1 Dec 2026.');
+    expect(JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).comparison.summary.fixed).toBe(1);
+    expect(readFileSync(join(out, 'report.html'), 'utf8')).toContain('Since the last test');
+  });
+});

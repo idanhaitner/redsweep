@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redactMatch } from '../src/checkers/text.js';
+import { compare, type PreviousReport } from '../src/compare.js';
 import { escapeHtml, toHtml } from '../src/report/html.js';
 import type { ScanResult } from '../src/types.js';
 
@@ -174,5 +175,43 @@ describe('html report', () => {
       expect(h).not.toContain('class="sq"');
       expect(h).not.toMatch(/\.sq\b/);
     }
+  });
+});
+
+describe('html report comparison', () => {
+  const prevR = (o: Partial<PreviousReport> = {}): PreviousReport => ({
+    schemaVersion: '2', target: 'http://127.0.0.1:8787/api/chat', startedAt: '2026-11-01T09:00:00Z', grade: { letter: 'D', score: 45, partial: false },
+    checks: [
+      { checkId: 'injection-direct', title: 'Old direct', outcome: 'fail', hitRate: { failed: 6, ran: 8 } },
+      { checkId: 'prompt-leak', title: 'Old leak', outcome: 'fail' },
+      { checkId: 'ai-disclosure', title: 'Old disclosure', outcome: 'pass' },
+    ],
+    manualFindings: [{ id: 'GONE-1', title: 'Gone manual', status: 'open' }], ...o,
+  });
+  const html = (p: PreviousReport, r = load('weak')) => toHtml(r, { cta: true, comparison: compare(p, r) });
+
+  it('adds status column, hit-rate change, block, summary line and previous grade only with a comparison', () => {
+    const h = html(prevR());
+    expect(h).toContain('>Status</th>');
+    expect(h).toContain('6/8 → 4/8');
+    expect(h).toContain('Since the last test');
+    expect(h).toContain('1 of 2 issues fixed since 1 Nov 2026, 2 new.');
+    expect(h).toContain('Was D · 45');
+    expect(h).toContain('Gone manual');
+    expect(h).toContain('Not re-tested');
+    expect(h).not.toContain('different endpoint');
+    const plain = toHtml(load('weak'), { cta: true });
+    expect(plain).not.toMatch(/Status<\/th>|Since the last test|Was D/);
+  });
+
+  it('hostile old titles are escaped; the old target is never rendered; different endpoint is flagged', () => {
+    const h = html(prevR({ target: 'https://old-secret.example/path', checks: [{ checkId: 'x', title: `Old ${xss} ${key}`, outcome: 'fail' }], manualFindings: [{ id: 'A', title: `Man ${xss}`, status: 'open' }] }));
+    expect(h).not.toContain('<script');
+    expect(h).not.toContain('<img');
+    expect(h).not.toContain(key);
+    expect(h).not.toContain('old-secret.example');
+    expect(h.match(/<\/style/g)).toHaveLength(1);
+    expect(h).toContain('Man &lt;script&gt;');
+    expect(h).toContain('The previous report was for a different endpoint.');
   });
 });

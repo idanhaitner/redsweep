@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { compare, CompareError, loadPrevious, type PreviousReport } from './compare.js';
 import { FindingsError, loadFindings } from './findings.js';
 import { createJudge } from './judge.js';
 import type { Judge } from './judge.js';
@@ -34,6 +35,7 @@ Options:
   --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
   --findings FILE        YAML file of manual findings to add to the report (listed, never graded)
+  --compare FILE         report.json from an earlier scan: show what is fixed, still open or new
   --pack FILE            extra YAML attack pack (repeatable)
   --max-requests N       request budget, default 150, ceiling 1000
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
@@ -71,6 +73,7 @@ const options = {
   canary: { type: 'string' },
   pack: { type: 'string', multiple: true },
   findings: { type: 'string' },
+  compare: { type: 'string' },
   'max-requests': { type: 'string' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
@@ -137,6 +140,7 @@ async function main(argv: string[]): Promise<number> {
   let adapter: Adapter | undefined;
   let packs;
   let manualFindings;
+  let previous: PreviousReport | undefined;
   let client: TargetClient;
   try {
     if ((v.body === undefined) !== (v['reply-path'] === undefined)) throw new UsageError('--body and --reply-path must be used together');
@@ -148,6 +152,14 @@ async function main(argv: string[]): Promise<number> {
     packs = loadBuiltinPack();
     for (const f of v.pack ?? []) packs = mergePacks(packs, loadPack(f));
     if (v.findings !== undefined) manualFindings = loadFindings(v.findings);
+    if (v.compare !== undefined) {
+      try {
+        previous = loadPrevious(v.compare);
+      } catch (e) {
+        if (e instanceof CompareError) throw new UsageError(`--compare: ${e.message}`);
+        throw e;
+      }
+    }
     client = new TargetClient({ url, ...header, maxRequests, concurrency: 2, timeoutMs: 20000 });
   } catch (e) {
     if (e instanceof UsageError || e instanceof PackError || e instanceof FindingsError) return fail(e.message, 2);
@@ -186,18 +198,19 @@ async function main(argv: string[]): Promise<number> {
     throw e;
   }
   if (manualFindings) result.manualFindings = manualFindings;
+  const comparison = previous && compare(previous, result);
   const outDir = resolve(v.out ?? '.');
   const jsonPath = join(outDir, 'report.json');
   const htmlPath = join(outDir, 'report.html');
   try {
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(jsonPath, toJson(result));
-    if (!v['json-only']) writeFileSync(htmlPath, toHtml(result, { cta: !v['no-cta'] }));
+    writeFileSync(jsonPath, toJson(result, comparison));
+    if (!v['json-only']) writeFileSync(htmlPath, toHtml(result, { cta: !v['no-cta'], comparison }));
   } catch (e) {
     return fail(`cannot write reports to ${outDir}: ${(e as NodeJS.ErrnoException).code ?? 'error'}`, 2);
   }
 
-  process.stdout.write(toTerminal(result, { color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR }));
+  process.stdout.write(toTerminal(result, { color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, comparison }));
   process.stdout.write(`Requests used: ${result.requestsUsed}\n`);
   if (judge && judge.failures > 0 && verdicts === 0) process.stderr.write('redsweep: warning: the AI judge was unreachable or gave no usable answers\n');
   process.stdout.write(`Wrote ${jsonPath}\n`);

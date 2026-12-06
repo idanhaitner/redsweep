@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redactSecrets, safeTargetUrl, trimEvidence } from '../src/report/redact.js';
 import { toJson } from '../src/report/json.js';
+import { compare } from '../src/compare.js';
 import { toTerminal } from '../src/report/terminal.js';
 import type { ScanResult } from '../src/types.js';
 
@@ -115,5 +116,24 @@ describe('manual findings in text outputs', () => {
     expect(out).toContain('✗ M-1 [manual] Title M-1 [high]\n');
     expect(out).toContain('- M-2 [manual] Title M-2 [high] fixed\n');
     expect(out).not.toContain('✗ M-2');
+  });
+});
+
+describe('terminal comparison', () => {
+  it('prints the comparison line and what changed', () => {
+    const r = result();
+    const c = compare({ schemaVersion: '1', target: 'https://h.com/c', startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false },
+      checks: [{ checkId: 'ok', title: 'Old fine', outcome: 'fail' }, { checkId: 'leak', title: 'Old leak', outcome: 'fail' }], manualFindings: [] }, r);
+    const t = toTerminal(r, { color: false, comparison: c });
+    expect(t).toContain('1 of 2 issues fixed since 1 Dec 2026.');
+    expect(t).toContain('RS-01');
+    expect(t).toMatch(/fixed.*Fine/);
+    expect(toTerminal(r, { color: false })).not.toContain('since');
+  });
+  it('json carries the comparison summary only when given', () => {
+    const r = result();
+    const c = compare({ schemaVersion: '2', target: 'x', startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false }, checks: [], manualFindings: [] }, r);
+    expect(JSON.parse(toJson(r, c)).comparison.summary).toEqual({ fixed: 0, open: 0, new: 1 });
+    expect(JSON.parse(toJson(r)).comparison).toBeUndefined();
   });
 });

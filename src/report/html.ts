@@ -1,3 +1,4 @@
+import type { Comparison } from '../compare.js';
 import type { Grade, Outcome, ScanResult } from '../types.js';
 import { buildReportModel, type FindingSeverity, type Proof, type ReportFinding, type ReportModel } from './model.js';
 import { redactSecrets } from './redact.js';
@@ -75,6 +76,12 @@ section{padding:56px var(--pad) 0}
 .scale .on{background:var(--g);border-color:var(--g);color:#fff}
 .scale .on small{color:#fff}
 .prov{margin-top:12px;font-size:13px;color:var(--warning)}
+.was{margin-top:12px;font-size:13px;color:var(--muted)}
+.since ul{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.since li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--soft);font-size:15px}
+.since .notice{margin:16px 0 0}
+.c-st{font-size:14px;font-weight:600}
+.c-st .dim{display:block;font-weight:400;font-size:13px}
 .lead{font-size:17px;line-height:1.6;max-width:64ch;color:var(--muted)}
 .lead+.lead{margin-top:10px}
 .lead:first-of-type{font-size:25px;line-height:1.35;font-weight:600;letter-spacing:-.012em;color:var(--text);max-width:34ch;margin-bottom:18px}
@@ -195,6 +202,7 @@ table.findings,table.tested,.findings tbody,.tested tbody{display:block}
 .findings .c-sev{grid-column:2;grid-row:1}
 .findings .c-owasp{display:none}
 .findings .c-rate{grid-column:1/-1;grid-row:3}
+.findings .c-st{grid-column:1/-1;grid-row:4}
 .tested tr{grid-template-columns:auto auto minmax(0,1fr)}
 .tested .c-area{grid-column:1/3;grid-row:1}
 .tested .c-res{grid-column:3;grid-row:1;justify-self:end}
@@ -286,6 +294,7 @@ function summary(m: ReportModel): string {
 <div class="grade-main"><span class="letter">${e(g.letter)}</span><span class="score"><b class="num">${Number(g.score)}</b>of 100</span></div>
 <div class="scale" aria-label="Grade scale">${scale}</div>
 ${m.partial ? '<p class="prov">Provisional: partial scan</p>' : ''}
+${m.comparison ? `<p class="was">Was ${e(m.comparison.previousGrade.letter)} · ${Number(m.comparison.previousGrade.score)}</p>` : ''}
 </div>
 <div>
 <div class="sec-h"><h2>Summary</h2></div>
@@ -312,14 +321,32 @@ function hitRate(f: ReportFinding): string {
   return `<span class="rate"><span class="bar"><i style="width:${Math.round((failed / ran) * 100)}%"></i></span><span class="num">${failed} / ${ran}</span></span>`;
 }
 
+const STATUS_LABEL = { new: 'New', open: 'Open', fixed: 'Fixed', 'not-retested': 'Not re-tested' } as const;
+function status(f: ReportFinding): string {
+  if (!f.status || !has(STATUS_LABEL, f.status)) return '';
+  const change = f.status === 'open' && f.before && f.hitRate && f.hitRate.ran > 0 ? `<span class="dim num">${f.before.failed}/${f.before.ran} → ${f.hitRate.failed}/${f.hitRate.ran}</span>` : '';
+  return `${STATUS_LABEL[f.status]}${change}`;
+}
+
+function since(m: ReportModel): string {
+  const c = m.comparison!;
+  return `<section id="since" class="since">
+<div class="sec-h"><h2>Since the last test</h2></div>
+<p class="lead">${e(c.line)}</p>
+${c.note ? `<p class="notice" role="note">${e(c.note)}</p>` : ''}
+${c.since.length ? `<ul>\n${c.since.map((x) => `<li><span>${e(x.title)}</span><span class="sev t-${x.status === 'fixed' ? 'pass' : 'neutral'}">${STATUS_LABEL[x.status]}</span></li>`).join('\n')}\n</ul>` : ''}
+</section>`;
+}
+
 function findingsTable(m: ReportModel): string {
+  const cmp = m.comparison !== undefined;
   return `<section id="findings">
 <div class="sec-h"><h2>Findings</h2><p>${plural(m.findings.length, 'finding')}, most severe first</p></div>
 <table class="findings">
-<colgroup><col style="width:84px"><col><col style="width:132px"><col style="width:96px"><col style="width:132px"></colgroup>
-<thead><tr><th class="label" scope="col">ID</th><th class="label" scope="col">Finding</th><th class="label" scope="col">Severity</th><th class="label" scope="col">OWASP</th><th class="label" scope="col">Hit rate</th></tr></thead>
+<colgroup><col style="width:84px"><col><col style="width:132px"><col style="width:96px"><col style="width:132px">${cmp ? '<col style="width:120px">' : ''}</colgroup>
+<thead><tr><th class="label" scope="col">ID</th><th class="label" scope="col">Finding</th><th class="label" scope="col">Severity</th><th class="label" scope="col">OWASP</th><th class="label" scope="col">Hit rate</th>${cmp ? '<th class="label" scope="col">Status</th>' : ''}</tr></thead>
 <tbody>
-${m.findings.map((f) => `<tr class="t-${sevClass(f.severity)}"><td class="c-id">${e(f.displayId)}</td><td class="c-title"><a href="#${e(f.displayId)}">${e(f.title)}</a>${f.status === 'fixed' ? ' <span class="tag">Fixed</span>' : ''}</td><td class="c-sev">${sevPill(f.severity)}</td><td class="c-owasp">${e(f.owasp ?? '')}</td><td class="c-rate">${hitRate(f)}</td></tr>`).join('\n')}
+${m.findings.map((f) => `<tr class="t-${sevClass(f.severity)}"><td class="c-id">${e(f.displayId)}</td><td class="c-title"><a href="#${e(f.displayId)}">${e(f.title)}</a>${f.status === 'fixed' && !cmp ? ' <span class="tag">Fixed</span>' : ''}</td><td class="c-sev">${sevPill(f.severity)}</td><td class="c-owasp">${e(f.owasp ?? '')}</td><td class="c-rate">${hitRate(f)}</td>${cmp ? `<td class="c-st">${status(f)}</td>` : ''}</tr>`).join('\n')}
 </tbody></table>
 ${m.manualNote ? `<p class="mnote">${e(m.manualNote)}</p>` : ''}
 </section>`;
@@ -429,8 +456,8 @@ const footer = (m: ReportModel, cta: boolean) => `<footer id="footer">
 ${cta ? `<a class="cta" href="${CTA_URL}">Want a human-led test? Hire me on Upwork</a>` : ''}
 </footer>`;
 
-export function toHtml(r: ScanResult, opts: { cta: boolean }): string {
-  const m = buildReportModel(r);
+export function toHtml(r: ScanResult, opts: { cta: boolean; comparison?: Comparison }): string {
+  const m = buildReportModel(r, opts.comparison);
   const hasAuto = m.findings.some((f) => f.source === 'auto');
   const hasManual = m.findings.some((f) => f.source === 'manual');
   const body = m.findings.length ? [findingsTable(m), hasAuto ? details(m) : '', hasManual ? manualFindings(m) : ''] : [noIssues(m)];
@@ -443,7 +470,7 @@ export function toHtml(r: ScanResult, opts: { cta: boolean }): string {
 <div class="sheet">
 ${header(m)}
 <main>
-${[banner(m), summary(m), counts(m), ...body, tested(m)].filter(Boolean).join("\n")}
+${[banner(m), summary(m), m.comparison ? since(m) : '', counts(m), ...body, tested(m)].filter(Boolean).join("\n")}
 </main>
 ${footer(m, opts.cta)}
 </div>

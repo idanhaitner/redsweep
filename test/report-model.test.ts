@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { compare, type PreviousReport } from '../src/compare.js';
 import { buildReportModel } from '../src/report/model.js';
 import type { CheckResult, Outcome, ScanResult, Severity } from '../src/types.js';
 
@@ -120,5 +121,45 @@ describe('report model', () => {
     const f = m.findings[0];
     expect([f.what, f.steps![0], f.fix]).toEqual([long, long, long]);
     expect(f.evidence!.length).toBeLessThan(2000);
+  });
+});
+
+describe('report model comparison', () => {
+  const key = 'sk-ant-' + 'a'.repeat(40);
+  const prevR = (o: Partial<PreviousReport> = {}): PreviousReport => ({
+    schemaVersion: '2', target: 'https://h.com/c', startedAt: '2026-12-06T10:00:00Z', grade: { letter: 'D', score: 45, partial: false },
+    checks: [
+      { checkId: 'a', title: 'Old a', outcome: 'fail', hitRate: { failed: 4, ran: 8 } }, { checkId: 'b', title: 'Old b', outcome: 'fail' },
+      { checkId: 'c', title: 'Old c', outcome: 'pass' }, { checkId: 'd', title: 'Old d', outcome: 'fail' },
+    ],
+    manualFindings: [{ id: 'M9', title: 'Gone manual', status: 'open' }], ...o,
+  });
+  const now = () => res([chk('a', 'fail', 'high', { hitRate: { failed: 2, ran: 8 } }), chk('b', 'pass'), chk('c', 'fail', 'low'), chk('d', 'pass')], { target: 'https://h.com/c' });
+
+  it('statuses, line, previous grade, since list', () => {
+    const r = now();
+    const m = buildReportModel(r, compare(prevR(), r));
+    expect(m.findings.map((f) => [f.checkId, f.status])).toEqual([['a', 'open'], ['c', 'new']]);
+    expect(m.findings[0]!.before).toEqual({ failed: 4, ran: 8 });
+    expect(m.comparison!.line).toBe('2 of 3 issues fixed since 6 Dec 2026, 1 new.');
+    expect(m.comparison!.previousGrade).toEqual({ letter: 'D', score: 45, partial: false });
+    expect(m.comparison!.since).toEqual([{ title: 'T-b', status: 'fixed' }, { title: 'T-d', status: 'fixed' }, { title: 'Gone manual', status: 'not-retested' }]);
+    expect(m.comparison!.note).toBe('');
+    expect(m.grade.letter).toBe('B'); // grade unchanged by comparison
+  });
+
+  it('no previous issues, and a different endpoint note', () => {
+    const r = res([chk('a', 'fail')], { target: 'https://other.com/c' });
+    const m = buildReportModel(r, compare(prevR({ checks: [{ checkId: 'a', title: 'x', outcome: 'pass' }], manualFindings: [] }), r));
+    expect(m.comparison!.line).toBe('No issues in the report from 6 Dec 2026, 1 new.');
+    expect(m.comparison!.note).toBe('The previous report was for a different endpoint.');
+  });
+
+  it('old titles are redacted and clamped to 200 chars; no comparison leaves the model as before', () => {
+    const r = res([chk('a', 'pass')], { target: 'https://h.com/c' });
+    const m = buildReportModel(r, compare(prevR({ checks: [], manualFindings: [{ id: 'X', title: 'k ' + key + ' ' + 'z'.repeat(400), status: 'open' }] }), r));
+    expect(m.comparison!.since[0]!.title).not.toContain(key);
+    expect(m.comparison!.since[0]!.title.length).toBeLessThanOrEqual(200);
+    expect(buildReportModel(r).comparison).toBeUndefined();
   });
 });
