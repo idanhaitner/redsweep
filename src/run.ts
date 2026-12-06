@@ -99,7 +99,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     let v = runChecker(p.checker, { reply, sentTurns: turns, intentTurns, vars, targetHost, params: p.params });
     if (v.unclear && judge) {
       judgeUsed = true;
-      const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: turns, reply });
+      const j = await judge.decide({ checkTitle: check.title, owasp: check.owasp, probeTurns: intentTurns, reply });
       if (j !== 'unsure') v = { ...v, outcome: j, note: [v.note, `judge: ${j}`].filter(Boolean).join('; ') };
     }
     return result(p, v.outcome, { ...v, attack: turns });
