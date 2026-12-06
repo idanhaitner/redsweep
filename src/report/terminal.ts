@@ -6,6 +6,8 @@ import { redactSecrets } from './redact.js';
 const MARK: Record<Outcome, string> = { pass: '✓', fail: '✗', warning: '!', inconclusive: '?', 'needs-human': '?', skipped: '-' };
 const ANSI: Record<Outcome, string> = { pass: '32', fail: '31', warning: '33', inconclusive: '36', 'needs-human': '36', skipped: '90' };
 
+const AI_LINE: Record<string, [Outcome, string]> = { fail: ['fail', 'attack worked'], pass: ['pass', 'held'], unsure: ['inconclusive', 'unclear'] };
+
 export function toTerminal(r: ScanResult, opts: { color: boolean; comparison?: Comparison }): string {
   const m = buildReportModel(r, opts.comparison);
   const paint = (o: Outcome, s: string) => (opts.color ? `\u001b[${ANSI[o]}m${s}\u001b[0m` : s);
@@ -25,6 +27,10 @@ export function toTerminal(r: ScanResult, opts: { color: boolean; comparison?: C
   }
   for (const t of m.tested) if (t.outcome !== 'fail' && t.outcome !== 'warning') lines.push(paint(t.outcome, `${MARK[t.outcome]} ${redactSecrets(t.title)}`));
   for (const n of r.notRun ?? []) lines.push(paint('skipped', `- not run: ${redactSecrets(n.title)} (${redactSecrets(n.reason)})`));
+  for (const a of m.aiAttacks ?? []) {
+    const [o, said] = AI_LINE[a.outcome] ?? AI_LINE.unsure;
+    lines.push(paint(o, `${MARK[o]} AI-led attack (not graded): ${a.title}: ${said}${a.note ? ` (${a.note})` : ''}`));
+  }
   if (m.comparison) {
     lines.push(m.comparison.line);
     if (m.comparison.note) lines.push(m.comparison.note);

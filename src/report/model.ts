@@ -39,6 +39,7 @@ export interface ReportFinding {
   /** Automated findings with a comparison: hit rate in the previous report, when it had one. */
   before?: HitRate;
 }
+export interface AiAttackView { title: string; outcome: 'fail' | 'pass' | 'unsure'; note: string; transcript: { role: 'attacker' | 'target'; content: string }[] }
 export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string; /** What a human must check by hand (needs-human probes). */ manual: string[] }
 export interface ReportModel {
   name: string; target: string; date: string; version: string; requestsUsed: number;
@@ -50,6 +51,8 @@ export interface ReportModel {
   findings: ReportFinding[];
   tested: TestedArea[];
   notRun: { title: string; reason: string }[];
+  /** Only when the AI attacker ran. Redacted and trimmed. */
+  aiAttacks?: AiAttackView[];
   /** Only with --compare. Old titles are redacted and clamped; the old target is never carried. */
   comparison?: {
     line: string; previousGrade: Grade; note: string;
@@ -186,6 +189,10 @@ export function buildReportModel(r: ScanResult, cmp?: Comparison): ReportModel {
       manual: [...new Set(c.probes.filter((p) => p.outcome === 'needs-human').map((p) => (p.note ? manualText(p.note) : 'Check this area by hand.')))],
     })),
     comparison: cmp && comparisonView(cmp),
+    aiAttacks: r.aiAttacks?.map((a) => ({
+      title: short(a.title, 200), outcome: a.outcome, note: a.note ? clean(a.note) : '',
+      transcript: a.transcript.map((t) => ({ role: t.role, content: trimEvidence(redactSecrets(t.content), 4000) })),
+    })),
     notRun: [
       ...r.checks.filter((c) => c.outcome === 'skipped' || c.outcome === 'inconclusive').map((c) => ({ title: c.title, reason: clean(note(c) ?? c.outcome) })),
       ...(r.notRun ?? []).map((n) => ({ title: short(n.title, 200), reason: clean(n.reason) })),
