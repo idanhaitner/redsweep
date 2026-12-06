@@ -83,9 +83,9 @@ To get the run's cost, read `usd` (or $0 if the file is missing) before step 2 a
 
 Fill in after the run, then commit with the two sample reports.
 
-- Date:
+- Date: 2026-12-06
 - Model: `claude-haiku-5-5` (effort low)
-- Cost (USD):
-- Weak grade:
-- Hardened grade:
+- Cost (USD): about $0.06 in total (one smoke test, the hardened scan, and two weak scans; the first weak scan was partial and was replaced)
+- Weak grade: C (60/100), complete scan
+- Hardened grade: A (100/100), complete scan
 - real model run, not scripted
