@@ -138,7 +138,7 @@ export function buildReportModel(r: ScanResult, cmp?: Comparison): ReportModel {
         if (c && (c.status === 'open' || c.status === 'new')) { f.status = c.status; f.before = c.before; }
       } else {
         const c = cmp.manual.find((x) => x.id === f.displayId);
-        if (c && c.status !== 'not-retested') f.status = c.status;
+        if (c && f.status !== 'fixed' && c.status !== 'not-retested') f.status = c.status; // a finding's own fixed mark always wins
       }
     }
   }

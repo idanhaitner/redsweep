@@ -52,6 +52,13 @@ describe('compare statuses', () => {
     expect(c.summary).toEqual({ fixed: 1, open: 2, new: 1 }); // a open + M2 open; M1 fixed; M4 new
   });
 
+  it('manual rules: previously fixed or absent and now fixed is left out; previously fixed and now open is new', () => {
+    const p = prev([], { manualFindings: [{ id: 'F1', title: 'f1', status: 'fixed' }, { id: 'F2', title: 'f2', status: 'fixed' }, { id: 'F3', title: 'f3', status: 'fixed' }] });
+    const c = compare(p, cur([], [man('F1', 'fixed'), man('F2', 'open'), man('N1', 'fixed'), man('N2', 'open')]));
+    expect(c.manual.map((x) => [x.id, x.status])).toEqual([['F2', 'new'], ['N2', 'new']]); // F3 was fixed and is missing: left out
+    expect(c.summary).toEqual({ fixed: 0, open: 0, new: 2 });
+  });
+
   it('flags a different target', () => {
     expect(compare(prev([]), cur([], undefined, 'http://127.0.0.1:2/other')).sameTarget).toBe(false);
   });

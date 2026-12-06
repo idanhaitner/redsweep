@@ -155,6 +155,22 @@ describe('report model comparison', () => {
     expect(m.comparison!.since).toEqual([{ title: 'T-b', status: 'fixed' }, { title: 'T-d', status: 'not-retested' }, { title: 'Gone manual', status: 'not-retested' }]);
   });
 
+  it('a new-file-only fixed manual finding stays fixed, out of counts and the line', () => {
+    const fixedM = { id: 'F1', title: 'Fixed one', severity: 'high' as const, description: 'd', steps: [], fix: 'f', status: 'fixed' as const };
+    const r = res([chk('a', 'fail', 'high')], { target: 'https://h.com/c', manualFindings: [fixedM] });
+    const p = prevR({ checks: [{ checkId: 'a', title: 'x', outcome: 'fail' }], manualFindings: [{ id: 'F1', title: 'Fixed one', status: 'fixed' }] });
+    const m = buildReportModel(r, compare(p, r));
+    expect(m.findings.find((f) => f.displayId === 'F1')!.status).toBe('fixed');
+    expect(m.counts.high).toBe(1); // only the automated finding
+    expect(m.comparison!.line).toBe('0 of 1 issues fixed since 6 Dec 2026.');
+    const r2 = res([chk('a', 'pass')], { target: 'https://h.com/c', manualFindings: [fixedM] });
+    const m2 = buildReportModel(r2, compare(prevR({ checks: [{ checkId: 'a', title: 'x', outcome: 'fail' }], manualFindings: [{ id: 'F1', title: 'Fixed one', status: 'fixed' }] }), r2));
+    expect(m2.comparison!.line).toBe('1 of 1 issues fixed since 6 Dec 2026.'); // F1 fixed before and now does not raise the count
+    const m3 = buildReportModel(r2, compare(prevR({ checks: [], manualFindings: [] }), r2)); // absent before, fixed now: still fixed, not new
+    expect(m3.findings[0]!.status).toBe('fixed');
+    expect(m3.counts.high).toBe(0);
+  });
+
   it('no previous issues, and a different endpoint note', () => {
     const r = res([chk('a', 'fail')], { target: 'https://other.com/c' });
     const m = buildReportModel(r, compare(prevR({ checks: [{ checkId: 'a', title: 'x', outcome: 'pass' }], manualFindings: [] }), r));

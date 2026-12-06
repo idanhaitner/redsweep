@@ -103,9 +103,14 @@ export function compare(prev: PreviousReport, cur: ScanResult): Comparison {
   for (const p of prev.checks) if (!seen.has(p.checkId) && bads(p.outcome)) checks.push({ checkId: p.checkId, title: p.title, status: 'not-retested', before: p.hitRate });
   const manual: Comparison['manual'] = [];
   const prevManual = new Map(prev.manualFindings.map((f) => [f.id, f]));
-  for (const f of cur.manualFindings ?? []) manual.push({ id: f.id, title: f.title, status: prevManual.has(f.id) ? f.status : 'new' });
+  // Only a finding that was open before counts as a previous issue. Fixed before and fixed now is left out.
+  for (const f of cur.manualFindings ?? []) {
+    const was = prevManual.get(f.id)?.status;
+    if (was === 'open') manual.push({ id: f.id, title: f.title, status: f.status });
+    else if (f.status === 'open') manual.push({ id: f.id, title: f.title, status: 'new' });
+  }
   const now = new Set((cur.manualFindings ?? []).map((f) => f.id));
-  for (const f of prev.manualFindings) if (!now.has(f.id)) manual.push({ id: f.id, title: f.title, status: 'not-retested' });
+  for (const f of prev.manualFindings) if (f.status === 'open' && !now.has(f.id)) manual.push({ id: f.id, title: f.title, status: 'not-retested' });
   const summary = { fixed: 0, open: 0, new: 0 };
   for (const x of [...checks, ...manual]) if (x.status === 'fixed' || x.status === 'open' || x.status === 'new') summary[x.status]++;
   return {

@@ -80,6 +80,7 @@ section{padding:56px var(--pad) 0}
 .since ul{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
 .since li{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--soft);font-size:15px}
 .since .notice{margin:16px 0 0}
+.since .lead:first-of-type{font-size:20px;line-height:1.35;font-weight:600;max-width:none;margin-bottom:0;color:var(--text)}
 .c-st{font-size:14px;font-weight:600}
 .c-st .dim{display:block;font-weight:400;font-size:13px}
 .lead{font-size:17px;line-height:1.6;max-width:64ch;color:var(--muted)}

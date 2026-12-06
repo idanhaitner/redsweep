@@ -130,6 +130,13 @@ describe('terminal comparison', () => {
     expect(t).toMatch(/fixed.*Fine/);
     expect(toTerminal(r, { color: false })).not.toContain('since');
   });
+  it('terminal prints fixed, not (new), for a new-file-only fixed manual finding', () => {
+    const r = result({ manualFindings: [{ id: 'F1', title: 'Fixed one', severity: 'high', description: 'd', steps: [], fix: 'f', status: 'fixed' }] });
+    const c = compare({ schemaVersion: '2', target: 'https://h.com/c', startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false }, checks: [], manualFindings: [] }, r);
+    const line = toTerminal(r, { color: false, comparison: c }).split('\n').find((l) => l.includes('F1'))!;
+    expect(line).toContain('fixed');
+    expect(line).not.toContain('(new)');
+  });
   it('json carries the comparison summary only when given', () => {
     const r = result();
     const c = compare({ schemaVersion: '2', target: 'x', startedAt: '2026-12-01T00:00:00Z', grade: { letter: 'D', score: 45, partial: false }, checks: [], manualFindings: [] }, r);
