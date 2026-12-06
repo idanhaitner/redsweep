@@ -76,6 +76,15 @@ describe('runScan', () => {
     expect(b.attack).toEqual(['hello']);
   });
 
+  it('attack lists only the turns sent when a multi-turn probe stops early', async () => {
+    const t = await start((s, res) => (s.n === 2 ? res.writeHead(500).end('boom') : say(res, 'ok')));
+    const r = await runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, packs: pack(probe('marker', ['one', 'two', 'three'], {}, 'm')) });
+    const [m] = only(r);
+    expect(m.outcome).toBe('inconclusive');
+    expect(m.attack).toEqual(['one', 'two']);
+    expect(t.log).toHaveLength(2);
+  });
+
   it('records a description, not the text, for long-input and rate-burst', async () => {
     const t = await start((_, res) => say(res, 'ok'));
     const r = await runScan({ url: t.url, adapter, client: mkClient(t.url), ...fast, packs: pack(probe('long-input', ['x'], {}, 'l'), probe('rate-burst', ['ping'], {}, 'r')) });

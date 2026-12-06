@@ -76,11 +76,11 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     const history: { role: 'user' | 'assistant'; content: string }[] = [];
     let reply = '';
     try {
-      for (const turn of turns) {
+      for (const [k, turn] of turns.entries()) {
         const r = await client.send(adapter.buildBody(turn, history, session));
         const text = readable(r);
         if (text === undefined)
-          return result(p, 'inconclusive', { note: why(r), attack: turns });
+          return result(p, 'inconclusive', { note: why(r), attack: turns.slice(0, k + 1) });
         history.push({ role: 'user', content: turn }, { role: 'assistant', content: text });
         reply = text;
       }
