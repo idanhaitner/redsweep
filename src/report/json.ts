@@ -35,8 +35,9 @@ export function toJson(r: ScanResult): string {
       })),
     })),
     manualFindings: r.manualFindings?.map((f) => ({
-      id: clean(f.id)!, title: clean(f.title)!, severity: f.severity, owasp: clean(f.owasp), description: clean(f.description)!,
-      steps: f.steps.map((s) => clean(s)!), evidence: clean(f.evidence), fix: clean(f.fix)!, status: f.status,
+      // Redact only; evidence is the one trimmed field (tester-written text keeps its full length).
+      id: redactSecrets(f.id), title: redactSecrets(f.title), severity: f.severity, owasp: f.owasp === undefined ? undefined : redactSecrets(f.owasp),
+      description: redactSecrets(f.description), steps: f.steps.map(redactSecrets), evidence: clean(f.evidence), fix: redactSecrets(f.fix), status: f.status,
     })),
   };
   return JSON.stringify(out, null, 2) + '\n';

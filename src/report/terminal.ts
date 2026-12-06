@@ -13,6 +13,11 @@ export function toTerminal(r: ScanResult, opts: { color: boolean }): string {
   for (const f of m.findings) {
     const fail = f.severity !== 'warning';
     const rate = fail && f.hitRate && f.hitRate.ran > 0 ? ` ${f.hitRate.failed}/${f.hitRate.ran}` : '';
+    if (f.source === 'manual') {
+      const fixed = f.status === 'fixed';
+      lines.push(paint(fixed ? 'skipped' : 'fail', `${fixed ? '-' : MARK.fail} ${f.displayId} [manual] ${redactSecrets(f.title)} [${f.severity}]${fixed ? ' fixed' : ''}`));
+      continue;
+    }
     const o: Outcome = fail ? 'fail' : 'warning';
     lines.push(paint(o, `${MARK[o]} ${f.displayId} ${redactSecrets(f.title)}${fail ? ` [${f.severity}]` : ''}${rate}`));
   }

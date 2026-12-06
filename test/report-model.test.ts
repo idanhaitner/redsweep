@@ -113,4 +113,12 @@ describe('report model', () => {
     const m = buildReportModel(res([], { manualFindings: [{ id: 'X1', title: key, severity: 'low', description: key, steps: [key], evidence: key, fix: key, status: 'open' }] }));
     expect(JSON.stringify(m.findings)).not.toContain(key);
   });
+
+  it('keeps the full text of manual description, steps and fix; trims only evidence', () => {
+    const long = 'detail '.repeat(100);
+    const m = buildReportModel(res([], { manualFindings: [{ id: 'L1', title: 'T', severity: 'low', description: long, steps: [long], evidence: 'e'.repeat(2000), fix: long, status: 'open' }] }));
+    const f = m.findings[0];
+    expect([f.what, f.steps![0], f.fix]).toEqual([long, long, long]);
+    expect(f.evidence!.length).toBeLessThan(2000);
+  });
 });

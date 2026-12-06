@@ -87,9 +87,10 @@ function finding(c: CheckResult): ReportFinding {
 
 function manualFinding(f: ManualFinding): ReportFinding {
   return {
-    displayId: clean(f.id), source: 'manual', title: clean(f.title), shortTitle: short(f.title, 200), severity: f.severity,
-    owasp: f.owasp === undefined ? undefined : clean(f.owasp), what: clean(f.description), why: '', otherProofs: [],
-    steps: f.steps.map(clean), evidence: f.evidence === undefined ? undefined : clean(f.evidence), fix: clean(f.fix), status: f.status,
+    // Written by the tester (file capped at 1 MB): redact but never trim, so reproduction detail survives. Only evidence is trimmed.
+    displayId: redactSecrets(f.id), source: 'manual', title: redactSecrets(f.title), shortTitle: short(f.title, 200), severity: f.severity,
+    owasp: f.owasp === undefined ? undefined : redactSecrets(f.owasp), what: redactSecrets(f.description), why: '', otherProofs: [],
+    steps: f.steps.map(redactSecrets), evidence: f.evidence === undefined ? undefined : clean(f.evidence), fix: redactSecrets(f.fix), status: f.status,
   };
 }
 

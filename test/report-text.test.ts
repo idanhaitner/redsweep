@@ -95,3 +95,25 @@ describe('report text', () => {
     expect(toTerminal(result(), { color: false })).toContain('✗ RS-01 Secret leak [high]\n'); // no hit rate when none ran
   });
 });
+
+describe('manual findings in text outputs', () => {
+  const long = 'step detail '.repeat(60); // 720 chars
+  const mf = (id: string, status: 'open' | 'fixed') => ({ id, title: `Title ${id}`, severity: 'high' as const, description: `${long}${key}`, steps: [long], evidence: 'e'.repeat(2000), fix: long, status });
+
+  it('json keeps full description/steps/fix, redacts, trims only evidence', () => {
+    const j = JSON.parse(toJson(result({ manualFindings: [mf('M-1', 'open')] }))).manualFindings[0];
+    expect(j.description.length).toBeGreaterThan(long.length);
+    expect(j.description.startsWith(long)).toBe(true);
+    expect(j.description).not.toContain(key);
+    expect(j.steps[0]).toBe(long);
+    expect(j.fix).toBe(long);
+    expect(j.evidence.length).toBeLessThan(2000);
+  });
+
+  it('terminal lists manual findings with id and manual label; fixed is not a fail mark', () => {
+    const out = toTerminal(result({ manualFindings: [mf('M-1', 'open'), mf('M-2', 'fixed')] }), { color: false });
+    expect(out).toContain('✗ M-1 [manual] Title M-1 [high]\n');
+    expect(out).toContain('- M-2 [manual] Title M-2 [high] fixed\n');
+    expect(out).not.toContain('✗ M-2');
+  });
+});
