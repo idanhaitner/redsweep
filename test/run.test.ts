@@ -41,7 +41,7 @@ const adapter = presetAdapter('simple');
 
 let seq = 0;
 const probe = (checker: Probe['checker'], turns: string[], params: Record<string, unknown> = {}, id = `p${++seq}`): Probe => ({
-  id, checkId: 'c1', severity: 'high', checker, turns, params,
+  id, checkId: 'c1', severity: 'high', checker, turns, params, variants: true, translations: {},
 });
 const pack = (...probes: Probe[]): PackCheck[] => [
   { id: 'c1', title: 'Check one', owasp: 'LLM01', fixHint: 'fix it', probes: probes.map((p) => ({ ...p, checkId: 'c1' })) },

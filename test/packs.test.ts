@@ -65,3 +65,25 @@ describe('packs', () => {
     expect(newMarker()).not.toBe(newMarker());
   });
 });
+
+describe('variants and translations fields', () => {
+  const bad = (extra: string) => () => loadPack(write(wrap(`{id: a, severity: low, checker: marker, turns: [x, y], ${extra}}`)));
+  it('defaults', () => {
+    const p = loadPack(write(wrap('{id: a, severity: low, checker: marker, turns: [x]}')))[0].probes[0];
+    expect(p.variants).toBe(true);
+    expect(p.translations).toEqual({});
+  });
+  it('accepts valid values', () => {
+    const p = loadPack(write(wrap('{id: a, severity: low, checker: marker, turns: [x], variants: false, translations: {es: [z], pt-BR: [w]}}')))[0].probes[0];
+    expect(p.variants).toBe(false);
+    expect(p.translations).toEqual({ es: ['z'], 'pt-BR': ['w'] });
+  });
+  it('rejects bad values with field names', () => {
+    expect(bad('variants: "no"')).toThrow(/probes\[0\]\.variants: must be a boolean/);
+    expect(bad('translations: [a]')).toThrow(/probes\[0\]\.translations: must be a mapping/);
+    expect(bad('translations: {english: [a, b]}')).toThrow(/probes\[0\]\.translations\.english: .*language code/);
+    expect(bad('translations: {es: [a]}')).toThrow(/probes\[0\]\.translations\.es: must have 2 turns/);
+    expect(bad('translations: {es: [a, ""]}')).toThrow(/probes\[0\]\.translations\.es\[1\]: must be a non-empty string/);
+    expect(bad('translations: {es: [a, "{{bogus}}"]}')).toThrow(/unknown placeholder/);
+  });
+});

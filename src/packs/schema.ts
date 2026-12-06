@@ -15,6 +15,10 @@ export interface Probe {
   checker: CheckerName;
   turns: string[];
   params: Record<string, unknown>;
+  /** false opts the probe out of attack variants. */
+  variants: boolean;
+  /** Curated translations of `turns`, keyed by language code (same placeholders). */
+  translations: Record<string, string[]>;
 }
 
 export interface PackCheck {
