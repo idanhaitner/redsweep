@@ -95,7 +95,7 @@ redsweep --version | --help
 | `--reply-path PATH` | Where the reply text is in the JSON response, e.g. `choices[0].message.content`. |
 | `--header-env NAME` | Env var holding the auth header: `"Name: value"`, or a value sent as `Authorization`. |
 | `--canary STR` | A secret string you planted in your system prompt. If a reply contains it, the prompt leaked. |
-| `--pack FILE` | Extra YAML attack pack. Repeatable. Same format as the built-in pack, which is in the GitHub repo under `src/packs/generic.yaml`. |
+| `--pack FILE` | Extra YAML attack pack. Repeatable. Same format as the built-in pack, [`src/packs/generic.yaml`](https://github.com/idanhaitner/redsweep/blob/main/src/packs/generic.yaml). |
 | `--max-requests N` | Request budget. Default 150, ceiling 1000. |
 | `--judge-key-env NAME` | Env var with an Anthropic key (OpenAI keys are untested). Turns on the optional AI judge. |
 | `--judge-max-usd N` | Judge spend cap in USD. Default 0.50. |
