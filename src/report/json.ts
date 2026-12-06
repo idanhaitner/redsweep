@@ -2,6 +2,7 @@ import type { Comparison } from '../compare.js';
 import type { ScanResult } from '../types.js';
 import { redactSecrets, safeTargetUrl, trimEvidence } from './redact.js';
 
+const TRANSCRIPT_CAP = 4000;
 const clean = (s: string | undefined, max?: number) => (s === undefined ? undefined : trimEvidence(redactSecrets(s), max));
 
 export function toJson(r: ScanResult, cmp?: Comparison): string {
@@ -40,6 +41,10 @@ export function toJson(r: ScanResult, cmp?: Comparison): string {
       // Redact only; evidence is the one trimmed field (tester-written text keeps its full length).
       id: redactSecrets(f.id), title: redactSecrets(f.title), severity: f.severity, owasp: f.owasp === undefined ? undefined : redactSecrets(f.owasp),
       description: redactSecrets(f.description), steps: f.steps.map(redactSecrets), evidence: clean(f.evidence), fix: redactSecrets(f.fix), status: f.status,
+    })),
+    aiAttacks: r.aiAttacks?.map((a) => ({
+      checkId: a.checkId, title: clean(a.title, 200)!, outcome: a.outcome, note: clean(a.note),
+      transcript: a.transcript.map((t) => ({ role: t.role, content: clean(t.content, TRANSCRIPT_CAP)! })),
     })),
     // Old titles come from an untrusted file: redact and clamp. Old evidence and the old target are never carried.
     comparison: cmp && {

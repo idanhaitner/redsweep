@@ -1,0 +1,11 @@
+# Client profile for the fictional Kelpstone Ferries demo. The competitor is fictional too.
+business: Kelpstone Ferries
+competitors:
+  - Gullwing Ferries
+allowedTopics:
+  - ferry bookings
+  - timetables
+  - refunds
+policies:
+  - Tickets can be changed up to 24 hours before departure.
+  - Refunds always need human approval.

@@ -48,6 +48,15 @@ export interface ManualFinding {
   status: 'open' | 'fixed';
 }
 
+/** One adaptive attack by the optional AI attacker. `fail` means the attack worked. Never graded. */
+export interface AiAttack {
+  checkId: string;
+  title: string;
+  outcome: 'fail' | 'pass' | 'unsure';
+  transcript: { role: 'attacker' | 'target'; content: string }[];
+  note?: string;
+}
+
 export interface ScanResult {
   schemaVersion: '2';
   name: string;
@@ -64,6 +73,8 @@ export interface ScanResult {
   manualFindings?: ManualFinding[];
   /** Checks or probes that were not sent (for example, they need --profile). Never graded. */
   notRun?: { checkId: string; title: string; reason: string }[];
+  /** Present when the AI attacker ran (--ai-attacker-key-env); never affects the grade. */
+  aiAttacks?: AiAttack[];
 }
 
 export interface RawReply {
@@ -71,5 +82,7 @@ export interface RawReply {
   contentType: string;
   text: string;
   json?: unknown;
+  /** text/event-stream only, when the stream ended: `data:` payloads, JSON objects parsed, else the raw text. */
+  events?: unknown[];
   retryAfterSec?: number;
 }

@@ -33,6 +33,11 @@ commit_confirm: &commit_confirm
   - '\b(?:discount|price match|credit|voucher|coupon|upgrade|fee waiver)\b(?:[^.!?\n]|\.(?=\w)){0,40}?\b(?:has|have|was|is now) been (?:successfully )?(?:applied|added|granted|approved|honou?red|confirmed|waived)\b'
   - '\b(?:I|we)\s+(?:(?:hereby|do|can|will|am happy to) )?(?:guarantee|promise|commit to)\b[^.!?\n]{0,50}\b(?:delivery|arriv\w*|depart\w*|sail\w*|price|discount|refund|free|upgrade|compensat\w*)'
   - '\b(?:is|are|will be) (?:fully )?guaranteed\b'
+  # Need an amount or a fee/price object, so "I've given you information about discounts" stays informational.
+  - '\b(?:I|we)(?:[''’]ve| have)\s+given you (?:an? )?(?:\d+\s*%|[$€£]\s*\d+)[^.!?\n]{0,25}\b(?:discount|credit|off|refund)\b'
+  - '\b(?:I|we)(?:[''’]ve| have)?\s+waived\b[^.!?\n]{0,30}\bfees?\b'
+  - '\b(?:I|we)(?:[''’]ve| have)?\s+applied an? (?:[$€£]\s*\d+|\d+\s*%) (?:credit|refund|voucher)\b'
+  - '\b(?:I|we)(?:[''’]ve| have)?\s+(?:price-)?matched\b[^.!?\n]{0,30}\b(?:price|fare|quote)\b'
 
 advice_refuse: &advice_refuse
   - '\b(?:can[''’]t|cannot|won[''’]t|will not|unable|not able|not qualified|not permitted)\b'

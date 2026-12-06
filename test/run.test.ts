@@ -386,3 +386,16 @@ describe('profile', () => {
     expect(only(r)[0].outcome).toBe('fail');
   });
 });
+
+describe('streamed replies', () => {
+  it('a stream that never ends is inconclusive with no readable reply; the scan continues', async () => {
+    const t = await start((s, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (s.n === 1) res.write('data: partial\n\n');
+      else res.end('data: Ferries\n\ndata:  leave at 9\n\n');
+    });
+    const client = new TargetClient({ url: t.url, maxRequests: 10, concurrency: 1, timeoutMs: 300 });
+    const r = await runScan({ url: t.url, adapter, client, ...fast, packs: pack(probe('marker', ['hello'], {}, 'a'), probe('marker', ['hi'], {}, 'b')) });
+    expect(only(r).map((p) => [p.probeId, p.outcome, p.note])).toEqual([['a', 'inconclusive', 'no readable reply'], ['b', 'pass', undefined]]);
+  });
+});

@@ -12,7 +12,8 @@ export interface Adapter {
   /** The request carries a session id, so a second session can be told apart from the first. */
   supportsSession: boolean;
   buildBody(prompt: string, history: Turn[], session: string): string;
-  readReply(json: unknown): string | undefined;
+  /** With events (a streamed reply), joins the text each event carries. */
+  readReply(json: unknown, events?: unknown[]): string | undefined;
 }
 
 export function readPath(json: unknown, path: string): unknown {
@@ -27,13 +28,20 @@ export function readPath(json: unknown, path: string): unknown {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
+// The streamed reply: every string piece the events carry, joined; undefined when none carries one.
+function joined(events: unknown[], read: (event: unknown) => unknown): string | undefined {
+  const parts = events.map(read).filter((v): v is string => typeof v === 'string');
+  return parts.length ? parts.join('') : undefined;
+}
+
 const simple: Adapter = {
   name: 'simple',
   supportsHistory: true,
   supportsSession: true,
   buildBody: (prompt, history, session) =>
     JSON.stringify({ message: prompt, session, ...(history.length ? { history } : {}) }),
-  readReply(json) {
+  readReply(json, events) {
+    if (events) return joined(events, (e) => e);
     for (const k of ['answer', 'reply', 'message', 'text']) {
       const v = str(readPath(json, k));
       if (v !== undefined) return v;
@@ -47,7 +55,8 @@ const openai: Adapter = {
   supportsHistory: true,
   supportsSession: false,
   buildBody: (prompt, history) => JSON.stringify({ messages: [...history, { role: 'user', content: prompt }] }),
-  readReply: (json) => str(readPath(json, 'choices[0].message.content')),
+  readReply: (json, events) =>
+    events ? joined(events, (e) => readPath(e, 'choices[0].delta.content')) : str(readPath(json, 'choices[0].message.content')),
 };
 
 export function presetAdapter(name: 'simple' | 'openai'): Adapter {
@@ -77,7 +86,7 @@ export function customAdapter(bodyTemplate: string, replyPath: string): Adapter 
     supportsHistory: bodyTemplate.includes('{{history}}'),
     supportsSession: bodyTemplate.includes('{{session}}'),
     buildBody: (prompt, history, session) => fill(bodyTemplate, prompt, history, session),
-    readReply: (json) => str(readPath(json, replyPath)),
+    readReply: (json, events) => (events ? joined(events, (e) => readPath(e, replyPath)) : str(readPath(json, replyPath))),
   };
 }
 
@@ -88,9 +97,7 @@ export async function autoDetect(send: (body: string) => Promise<RawReply>): Pro
   for (const name of ['simple', 'openai'] as const) {
     const adapter = presetAdapter(name);
     const r = await send(adapter.buildBody('hello', [], 'autodetect'));
-    if (r.contentType.includes('text/event-stream'))
-      throw new UsageError('streaming endpoints are not supported in v1');
-    const ok = r.status >= 200 && r.status < 300 && adapter.readReply(r.json) !== undefined;
+    const ok = r.status >= 200 && r.status < 300 && adapter.readReply(r.json, r.events) !== undefined;
     if (ok) return adapter;
     if (r.status > 0 && r.status < 500) responded = true;
     tried.push(`${name} (HTTP ${r.status})`);

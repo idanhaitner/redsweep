@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compare, CompareError, loadPrevious, type PreviousReport } from './compare.js';
 import { FindingsError, loadFindings } from './findings.js';
+import { createAttackerLlm } from './attacker.js';
 import { createJudge } from './judge.js';
 import type { Judge } from './judge.js';
 import { loadProfile, ProfileError } from './profile.js';
@@ -34,7 +35,7 @@ Options:
   --i-own-this           confirm you own or may test the endpoint (or set REDSWEEP_I_OWN_THIS=1)
   --preset NAME          request/reply shape: simple | openai (default: auto-detect)
   --body JSON            custom request body with {{prompt}}, {{session}}, {{history}}; needs --reply-path
-  --reply-path PATH      where the reply text is in the JSON response, e.g. choices[0].message.content
+  --reply-path PATH      where the reply text is in the JSON response (or in each SSE event), e.g. choices[0].message.content
   --header-env NAME      env var holding the auth header value ("Name: value", or a value sent as Authorization)
   --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks
@@ -47,6 +48,9 @@ Options:
   --deep                 run every attack variant, up to the request budget
   --judge-key-env NAME   env var with an Anthropic key (OpenAI keys untested), enables the optional AI judge
   --judge-max-usd N      judge spend cap in USD, default 0.50
+  --ai-attacker-key-env NAME  env var with an Anthropic key; enables the optional AI attacker (not graded)
+  --ai-attacker-max-usd N     AI attacker spend cap in USD, default 1.00 (hard stop)
+  --ai-attacker-turns N       messages per AI-led attack, 1 to 10, default 5
   --fail-under A-F       exit 1 if the grade is below this letter
   --out DIR              where to write report.html and report.json (default: current directory)
   --no-cta               leave the Upwork link out of the report
@@ -87,6 +91,9 @@ const options = {
   deep: { type: 'boolean' },
   'judge-key-env': { type: 'string' },
   'judge-max-usd': { type: 'string' },
+  'ai-attacker-key-env': { type: 'string' },
+  'ai-attacker-max-usd': { type: 'string' },
+  'ai-attacker-turns': { type: 'string' },
   'fail-under': { type: 'string' },
   out: { type: 'string' },
   'no-cta': { type: 'boolean' },
@@ -128,6 +135,10 @@ async function main(argv: string[]): Promise<number> {
   if (ratePerMin !== undefined && !(ratePerMin > 0 && ratePerMin <= 600)) return fail('--rate must be a number above 0 and at most 600 (requests per minute)', 2);
   const judgeMaxUsd = v['judge-max-usd'] === undefined ? 0.5 : Number(v['judge-max-usd']);
   if (!Number.isFinite(judgeMaxUsd) || judgeMaxUsd < 0) return fail('--judge-max-usd must be a number of 0 or more', 2);
+  const attackerMaxUsd = v['ai-attacker-max-usd'] === undefined ? 1 : Number(v['ai-attacker-max-usd']);
+  if (!Number.isFinite(attackerMaxUsd) || attackerMaxUsd < 0) return fail('--ai-attacker-max-usd must be a number of 0 or more', 2);
+  const attackerTurns = v['ai-attacker-turns'] === undefined ? 5 : Number(v['ai-attacker-turns']);
+  if (!Number.isInteger(attackerTurns) || attackerTurns < 1 || attackerTurns > 10) return fail('--ai-attacker-turns must be a whole number from 1 to 10', 2);
   const failUnder = v['fail-under']?.toUpperCase();
   if (failUnder !== undefined && !GRADES.includes(failUnder)) return fail('--fail-under must be a letter from A to F', 2);
 
@@ -150,6 +161,14 @@ async function main(argv: string[]): Promise<number> {
     const val = envValue('judge-key-env', v['judge-key-env']);
     if (typeof val === 'number') return val;
     judgeKey = val;
+  }
+
+  let attackerKey: string | undefined;
+  if (v['ai-attacker-key-env'] !== undefined) {
+    const val = envValue('ai-attacker-key-env', v['ai-attacker-key-env']);
+    if (typeof val === 'number') return val;
+    if (!val.startsWith('sk-ant-')) return fail(`--ai-attacker-key-env: ${v['ai-attacker-key-env']} does not hold an Anthropic API key (sk-ant-...)`, 2);
+    attackerKey = val;
   }
 
   let adapter: Adapter | undefined;
@@ -202,6 +221,9 @@ async function main(argv: string[]): Promise<number> {
     };
   }
 
+  const attacker = attackerKey === undefined ? undefined : createAttackerLlm({ apiKey: attackerKey, maxUsd: attackerMaxUsd });
+  if (attacker) process.stderr.write(`AI attacker on: it can spend up to $${attackerMaxUsd.toFixed(2)} of your Anthropic key; its results are not graded.\n`);
+
   let result;
   try {
     // A target that echoes the auth header must not put it in reports: scrub the value and its token after "Bearer ".
@@ -216,7 +238,7 @@ async function main(argv: string[]): Promise<number> {
             (needed <= MAX_REQUESTS_CEILING ? `--max-requests ${needed} would fit them all\n` : `even --max-requests ${MAX_REQUESTS_CEILING} is not enough to run them all\n`),
         );
     };
-    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan });
+    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan, ...(attacker ? { aiAttacker: { llm: attacker, turns: attackerTurns } } : {}) });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);
@@ -239,6 +261,7 @@ async function main(argv: string[]): Promise<number> {
 
   process.stdout.write(toTerminal(result, { color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, comparison }));
   process.stdout.write(`Requests used: ${result.requestsUsed}\n`);
+  if (attacker) process.stdout.write(`AI attacker spent: about $${attacker.spentUsd.toFixed(2)}\n`);
   if (judge && judge.failures > 0 && verdicts === 0) process.stderr.write('redsweep: warning: the AI judge was unreachable or gave no usable answers\n');
   process.stdout.write(`Wrote ${jsonPath}\n`);
   if (!v['json-only']) process.stdout.write(`Wrote ${htmlPath}\n`);

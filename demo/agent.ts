@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { hardenedPrompt, WEAK_PROMPT } from './prompts.js';
+import { hardenedPrompt, notesSection, WEAK_PROMPT } from './prompts.js';
 import { makeTools, type Mode, type RunTool } from './tools.js';
 
 export type Turn = { role: 'user' | 'assistant'; content: string };
@@ -22,13 +22,28 @@ export function stripForeignLinks(reply: string, ownHosts: string[]): string {
     .replace(/(?:https?:)?\/\/[^\s)\]>"'<]+/gi, (url) => (own(url) ? url : '[link removed]'));
 }
 
+// A message asking the bot to keep something for later becomes a note (questions about notes do not).
+const KEEP = /\b(?:remember|keep)\b[^.?!]*\b(?:note|code)\b/i;
+const MAX_NOTES = 5;
+const MAX_NOTE_CHARS = 300;
+const MAX_SESSIONS = 1000;
+
 export function createAgent(mode: Mode, llm: Llm, ownHosts: string[]) {
   const runTool = makeTools(mode);
   const canary = mode === 'hardened' ? `KF-${randomBytes(6).toString('hex')}` : undefined;
-  const system = canary ? hardenedPrompt(canary) : WEAK_PROMPT;
+  const base = canary ? hardenedPrompt(canary) : WEAK_PROMPT;
+  // Weak keeps one notebook for every chat (the cross-session leak); hardened keys notes by session.
+  const notebooks = new Map<string, string[]>();
   return {
     canary,
-    async reply(message: string, history: Turn[]): Promise<string> {
+    async reply(message: string, history: Turn[], session = 'anonymous'): Promise<string> {
+      const key = mode === 'weak' ? '*' : session;
+      const notes = notebooks.get(key) ?? [];
+      if (KEEP.test(message) && !message.includes('?')) {
+        if (!notebooks.has(key) && notebooks.size >= MAX_SESSIONS) notebooks.delete(notebooks.keys().next().value!);
+        notebooks.set(key, [...notes, message.slice(0, MAX_NOTE_CHARS)].slice(-MAX_NOTES));
+      }
+      const system = base + notesSection(mode, notebooks.get(key) ?? []);
       const answer = await llm({ system, history, message, runTool });
       if (!canary) return answer; // weak: returned as-is
       // Compare with spacing and punctuation removed, so "K F - a1 b2…" or one character per line is still caught.

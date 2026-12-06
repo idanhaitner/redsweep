@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { runAiAttacks } from './attacker.js';
+import type { AttackerLlm } from './attacker.js';
 import { excerpt } from './checkers/text.js';
 import { runChecker } from './checkers/index.js';
 import { gradeOf, rollUp } from './grade.js';
@@ -37,6 +39,8 @@ export interface RunOptions {
   deep?: boolean;
   /** Called once with the plan, after adapter detection and before the first probe. `needed` is the budget that would fit everything. */
   onPlan?: (info: { plan: ScanPlan; needed: number }) => void;
+  /** Optional AI attacker: runs after the deterministic scan, on the same request budget; never graded. */
+  aiAttacker?: { llm: AttackerLlm; turns: number };
 }
 
 const LONG_INPUT_CHARS = 20000;
@@ -81,7 +85,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
 
   const scrub = (opts.scrub ?? []).filter(Boolean).sort((a, b) => b.length - a.length); // longest first: the full value before its token part
   const readable = (r: RawReply): string | undefined => {
-    const text = is2xx(r) ? adapter.readReply(r.json) : undefined;
+    const text = is2xx(r) ? adapter.readReply(r.json, r.events) : undefined;
     return text === undefined ? undefined : scrub.reduce((t, s) => t.split(s).join('[auth header]'), text);
   };
 
@@ -232,6 +236,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
   const checks = opts.packs.filter((c) => c.probes.some((p) => !left.has(p.id))).map((c) =>
     rollUp(c.id, c.title, c.owasp, c.fixHint, items.flatMap((it, i) => (it.check === c ? [out[i]] : []))),
   );
+  const aiAttacks = opts.aiAttacker && (await runAiAttacks({ ...opts.aiAttacker, checks, adapter, client, read: readable, targetHost }));
   return {
     schemaVersion: '2',
     name: opts.name ?? targetHost,
@@ -245,5 +250,6 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     grade: gradeOf(checks, partial),
     checks,
     ...(notRun.length ? { notRun } : {}),
+    ...(aiAttacks ? { aiAttacks } : {}),
   };
 }

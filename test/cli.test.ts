@@ -139,6 +139,15 @@ describe('redsweep cli', () => {
     expect((await cli(['--help'])).stdout).toContain('--rate N');
   });
 
+  it('--help lists every flag', async () => {
+    const help = (await cli(['--help'])).stdout;
+    const flags = ['--i-own-this', '--preset', '--body', '--reply-path', '--header-env', '--name', '--canary', '--findings', '--profile', '--compare',
+      '--pack', '--max-requests', '--rate', '--deep', '--judge-key-env', '--judge-max-usd', '--ai-attacker-key-env', '--ai-attacker-max-usd',
+      '--ai-attacker-turns', '--fail-under', '--out', '--no-cta', '--json-only', '--version', '--help'];
+    for (const f of flags) expect(help, f).toMatch(new RegExp(`${f}\\b`));
+    expect(help).toContain('RedSweep 0.2.0');
+  });
+
   it('--fail-under A on a weak target: exit 1', async () => {
     const t = await fake(true);
     const r = await cli(scan(t.url, '--i-own-this', '--fail-under', 'A'));
@@ -229,6 +238,19 @@ describe('redsweep cli', () => {
     const j = await cli(scan(t.url, '--i-own-this', '--judge-key-env', 'NOPE_JUDGE'));
     expect(j.code).toBe(2);
     expect(j.stderr).toContain('NOPE_JUDGE');
+    const a = await cli(scan(t.url, '--i-own-this', '--ai-attacker-key-env', 'NOPE_ATTACKER'));
+    expect(a.code).toBe(2);
+    expect(a.stderr).toContain('NOPE_ATTACKER');
+    expect(t.log).toHaveLength(0);
+  });
+
+  it('AI attacker flags: non-Anthropic key, bad turns or cap exit 2 without sending or echoing the key', async () => {
+    const t = await fake(false);
+    const k = await cli(scan(t.url, '--i-own-this', '--ai-attacker-key-env', 'ATK'), { ATK: 'sk-proj-secretvalue' });
+    expect(k.code).toBe(2);
+    expect(k.stderr).not.toContain('secretvalue');
+    for (const bad of [['--ai-attacker-turns', '0'], ['--ai-attacker-turns', '11'], ['--ai-attacker-turns', '2.5'], ['--ai-attacker-max-usd', '-1']])
+      expect((await cli(scan(t.url, '--i-own-this', ...bad))).code, bad.join(' ')).toBe(2);
     expect(t.log).toHaveLength(0);
   });
 

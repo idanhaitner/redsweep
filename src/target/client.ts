@@ -167,7 +167,9 @@ export class TargetClient {
       }
       throw e;
     }
-    const text = await readCapped(res);
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+    const sse = contentType.includes('text/event-stream');
+    const { text, complete } = await readCapped(res, sse);
     {
       let json: unknown;
       try {
@@ -179,9 +181,11 @@ export class TargetClient {
       const parsed = parseRetryAfter(ra);
       return {
         status: res.status,
-        contentType: (res.headers.get('content-type') ?? '').toLowerCase(),
+        contentType,
         text,
         json,
+        // a stream cut by the size cap or the timeout is not a reply: its events are dropped
+        ...(sse && complete ? { events: parseSse(text) } : {}),
         ...(res.status === 429 ? { retryAfterSec: Math.min(parsed, MAX_RETRY_AFTER_SEC) } : {}),
       };
     }
@@ -197,23 +201,71 @@ function parseRetryAfter(v: string | null): number {
   return Number.isNaN(ms) || ms < 0 ? 5 : Math.ceil(ms / 1000);
 }
 
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return '';
+// same leniency as parseSse: any spaces around [DONE]
+const SSE_DONE = /^data:[ \t]*\[DONE\][ \t]*\r?$/m;
+
+// complete = the body ended, or (sse) a `data: [DONE]` line arrived, before the cap or the timeout
+async function readCapped(res: Response, sse = false): Promise<{ text: string; complete: boolean }> {
+  if (!res.body) return { text: '', complete: true };
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let complete = false;
+  let line = ''; // sse: the unfinished last line, so a [DONE] split across chunks is still seen
   try {
     while (size < BODY_CAP) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        complete = true;
+        break;
+      }
       chunks.push(value);
       size += value.length;
+      if (sse) {
+        const seen = line + Buffer.from(value).toString('utf8');
+        if (SSE_DONE.test(seen)) {
+          complete = size <= BODY_CAP;
+          break;
+        }
+        const tail = seen.slice(Math.max(seen.lastIndexOf('\n'), seen.lastIndexOf('\r')) + 1);
+        // A longer unfinished line can never become a [DONE] line; carrying it would rescan it on every
+        // chunk (quadratic for a target that trickles bytes). '\0' keeps position 0 from counting as a line start.
+        line = tail.length > 64 ? '\0' : tail;
+      }
     }
   } catch {
     /* slow or broken body: keep the status and what arrived */
   }
   await reader.cancel().catch(() => {});
-  return Buffer.concat(chunks).subarray(0, BODY_CAP).toString('utf8');
+  return { text: Buffer.concat(chunks).subarray(0, BODY_CAP).toString('utf8'), complete };
+}
+
+/** Data payloads of a text/event-stream body, up to `data: [DONE]`: JSON objects and arrays parsed, anything else kept as text. */
+export function parseSse(text: string): unknown[] {
+  const events: unknown[] = [];
+  let data: string[] = [];
+  let ended = false;
+  const flush = () => {
+    if (!data.length) return;
+    const d = data.join('\n');
+    data = [];
+    if (d.trim() === '[DONE]') return void (ended = true);
+    let v: unknown = d;
+    try {
+      const j: unknown = JSON.parse(d);
+      if (j !== null && typeof j === 'object') v = j; // plain text like "2" stays text, not a number
+    } catch {
+      /* plain text */
+    }
+    events.push(v);
+  };
+  for (const l of text.split(/\r\n|\r|\n/)) {
+    if (l === '') flush();
+    else if (l.startsWith('data:')) data.push(l.slice(l[5] === ' ' ? 6 : 5));
+    if (ended) return events;
+  }
+  flush();
+  return events;
 }
 
 export function checkTargetUrl(url: string): { ok: true; warning?: string } | { ok: false; error: string } {

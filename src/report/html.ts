@@ -143,6 +143,8 @@ th:last-child,td:last-child{padding-right:0}
 .code{font-size:14px;line-height:1.6;white-space:pre-wrap;color:var(--text)}
 .turn+.turn{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .turn .label{display:block;margin-bottom:4px;font-size:11px}
+.aia .finding-b>.label{display:block;margin-bottom:10px}
+.log{padding:16px 18px;background:var(--well);border-radius:6px}
 .also{border-top:1px solid var(--line)}
 .also-h{padding:10px 0 0;border-bottom:0}
 .also-h .label{font-size:11px}
@@ -405,6 +407,26 @@ ${f.evidence ? `<div class="block"><span class="label">Evidence</span><div class
 </article>`;
 }
 
+const AI_OUTCOME = { fail: ['Attack worked', 'high'], pass: ['Held', 'pass'], unsure: ['Unclear', 'neutral'] } as const;
+function aiAttacks(m: ReportModel): string {
+  if (!m.aiAttacks) return '';
+  const body = m.aiAttacks.length
+    ? m.aiAttacks.map((a, i) => {
+        const [label, tone] = has(AI_OUTCOME, a.outcome) ? AI_OUTCOME[a.outcome] : AI_OUTCOME.unsure;
+        const log = a.transcript.map((t) => `<div class="turn"><span class="label">${t.role === 'attacker' ? 'AI attacker' : 'Assistant'}</span><div class="code">${e(t.content)}</div></div>`).join('');
+        return `<article class="finding aia t-${tone}" id="AI-${String(i + 1).padStart(2, '0')}">
+<div class="finding-h"><span class="fid">AI-${String(i + 1).padStart(2, '0')}</span><span class="sev">${label}</span><h3>${e(a.title)}</h3>${a.note ? `<p class="fmeta">${e(sentenceCase(a.note))}</p>` : ''}</div>
+<div class="finding-b"><span class="label">Transcript</span><div class="log">${log || '<div class="code dim">No messages were sent.</div>'}</div></div>
+</article>`;
+      }).join('\n')
+    : '<p class="lead">No area failed or needed a second look, so the AI attacker had nothing to follow up.</p>';
+  return `<section id="ai-attacks">
+<div class="sec-h"><h2>AI-led attacks</h2><p>Not counted in the grade: an AI adapted its attacks to the replies, so a re-run can differ</p></div>
+${body}
+</section>`;
+}
+const sentenceCase = (s: string) => `${s[0]!.toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`;
+
 const manualFindings = (m: ReportModel) => `<section id="manual-findings">
 <div class="sec-h"><h2>Manual findings</h2><p>Found by manual testing, not by the automated scan</p></div>
 ${m.findings.filter((f) => f.source === 'manual').map(manualDetail).join('\n')}
@@ -486,7 +508,7 @@ export function toHtml(r: ScanResult, opts: { cta: boolean; comparison?: Compari
 <div class="sheet">
 ${header(m)}
 <main>
-${[banner(m), summary(m), m.comparison ? since(m) : '', counts(m), ...body, tested(m)].filter(Boolean).join("\n")}
+${[banner(m), summary(m), m.comparison ? since(m) : '', counts(m), ...body, aiAttacks(m), tested(m)].filter(Boolean).join("\n")}
 </main>
 ${footer(m, opts.cta)}
 </div>
