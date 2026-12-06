@@ -232,6 +232,7 @@ The fixed pack sends the same attacks every time, so grades can be compared. The
 - Results go in a separate "AI-led attacks" section of the report, with full transcripts. They never change the grade, so the grade stays repeatable.
 - Spend stops at `--ai-attacker-max-usd` (default $1.00). Every call is charged at the price of the dearer of the two models that may serve it, so the real bill is at or below what RedSweep counts.
 - Its requests come out of the same `--max-requests` budget. Raise the budget if you want room for it.
+- Email addresses and links in its messages are rewritten to `example.com` unless they point at a reserved test domain or your target, so it can never steer your bot's tools at real people or sites.
 - What is sent to Anthropic: the area's title, OWASP id and fix advice, the attacker's own messages, and your bot's replies (up to 4,000 characters each), with secrets redacted first.
 
 It is experimental. Its verdicts can be wrong, and a re-run will differ.
