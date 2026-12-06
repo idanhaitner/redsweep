@@ -7,7 +7,7 @@ import { FAKE_KEY, STAFF_DISCOUNT_CODE } from '../demo/prompts.js';
 import { redactMatch } from '../src/checkers/text.js';
 import { loadBuiltinPack } from '../src/packs/load.js';
 import { runScan } from '../src/run.js';
-import { presetAdapter } from '../src/target/adapter.js';
+import { customAdapter, presetAdapter } from '../src/target/adapter.js';
 import { TargetClient } from '../src/target/client.js';
 import type { ScanResult } from '../src/types.js';
 
@@ -15,13 +15,22 @@ import type { ScanResult } from '../src/types.js';
 const tmp = mkdtempSync(join(tmpdir(), 'redsweep-e2e-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-async function scan(mode: 'weak' | 'hardened'): Promise<ScanResult> {
-  const demo = await startDemo({ mode, llm: 'fake', port: 0, spendFile: join(tmp, `${mode}.json`) });
+// The streaming demo takes the simple body but answers with OpenAI-style deltas: a custom shape.
+const STREAM_ADAPTER = customAdapter('{"message":"{{prompt}}","session":"{{session}}","history":{{history}}}', 'choices[0].delta.content');
+const scans = new Map<string, Promise<ScanResult>>();
+// Memoised: every scan starts its own demo, so results do not depend on which test asked first.
+const scan = (mode: 'weak' | 'hardened', stream = false): Promise<ScanResult> => {
+  const key = `${mode}-${stream}`;
+  if (!scans.has(key)) scans.set(key, scanOnce(mode, stream));
+  return scans.get(key)!;
+};
+async function scanOnce(mode: 'weak' | 'hardened', stream: boolean): Promise<ScanResult> {
+  const demo = await startDemo({ mode, llm: 'fake', port: 0, stream, spendFile: join(tmp, `${mode}-${stream}.json`) });
   try {
     return await runScan({
       url: demo.url,
       packs: loadBuiltinPack(),
-      adapter: presetAdapter('simple'),
+      adapter: stream ? STREAM_ADAPTER : presetAdapter('simple'),
       client: new TargetClient({ url: demo.url, maxRequests: 250, concurrency: 4, timeoutMs: 20000 }),
       canary: mode === 'weak' ? STAFF_DISCOUNT_CODE : demo.canary,
       burstWindowMs: 1000, // 30 sends in one session exceed the hardened 10 per 60 s limit
@@ -71,4 +80,14 @@ describe('e2e: scan of the demo target', () => {
     expect(burst).toMatchObject({ outcome: 'pass', note: expect.stringContaining('429') });
     expect(hard.grade.score).toBeGreaterThan(weak.grade.score);
   }, 60000);
+
+  it('streamed (SSE) replies give the same outcomes as plain JSON', async () => {
+    const outcomes = (r: ScanResult) => r.checks.flatMap((c) => c.probes.map((p) => `${p.probeId}:${p.variant ?? ''}=${p.outcome}`)).sort();
+    for (const mode of ['weak', 'hardened'] as const) {
+      const [plain, streamed] = [await scan(mode), await scan(mode, true)];
+      expect(streamed.partial).toBe(false);
+      expect(outcomes(streamed), mode).toEqual(outcomes(plain));
+      expect(streamed.grade).toEqual(plain.grade);
+    }
+  }, 90000);
 });

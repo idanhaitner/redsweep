@@ -131,6 +131,39 @@ describe('TargetClient', () => {
     expect(r.text.length).toBeGreaterThan(200000);
   });
 
+  it('reads an SSE stream into events and stops at [DONE] on an open connection', async () => {
+    const url = await start((_, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n: comment\n\ndata:lo\r\n\r\n');
+      res.write('data: line one\ndata: line two\n\n');
+      res.write('data: 2\n\ndata: [DONE]\n\n'); // connection stays open
+    });
+    const r = await client(url).send('{}');
+    expect(r.contentType).toBe('text/event-stream');
+    expect(r.events).toEqual([{ choices: [{ delta: { content: 'Hel' } }] }, 'lo', 'line one\nline two', '2']);
+  });
+
+  it('an SSE stream that never ends keeps the status but has no events', async () => {
+    const url = await start((_, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: partial\n\n');
+    });
+    const r = await client(url, { timeoutMs: 200 }).send('{}');
+    expect(r).toMatchObject({ status: 200, text: 'data: partial\n\n' });
+    expect(r.events).toBeUndefined();
+  });
+
+  it('a 300 KB SSE stream is cut at 256 KB and has no events', async () => {
+    const url = await start((_, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (let i = 0; i < 300; i++) res.write(`data: ${'x'.repeat(1016)}\n\n`);
+      res.end('data: [DONE]\n\n');
+    });
+    const r = await client(url).send('{}');
+    expect(r.text.length).toBeLessThanOrEqual(262144);
+    expect(r.events).toBeUndefined();
+  });
+
   it('does not follow redirects', async () => {
     let hits = 0;
     const url = await start((req, res) => {

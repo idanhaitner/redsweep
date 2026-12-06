@@ -71,5 +71,7 @@ export interface RawReply {
   contentType: string;
   text: string;
   json?: unknown;
+  /** text/event-stream only, when the stream ended: `data:` payloads, JSON objects parsed, else the raw text. */
+  events?: unknown[];
   retryAfterSec?: number;
 }

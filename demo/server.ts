@@ -29,6 +29,8 @@ export interface DemoOptions {
   port: number;
   /** Spend ledger. Defaults to demo/.spend.json for the claude LLM; the fake LLM has none unless given. */
   spendFile?: string;
+  /** Answer 200s as an OpenAI-style SSE stream (3+ chunks) instead of JSON. */
+  stream?: boolean;
 }
 
 class HttpError extends Error {
@@ -70,6 +72,18 @@ function parseRequest(raw: string): { message: string; session: string; history:
   );
   while (history[0]?.role === 'assistant') history.shift(); // a conversation must start with the user
   return { message: b.message, session: typeof b.session === 'string' ? b.session.slice(0, 200) : 'anonymous', history };
+}
+
+// Streams an already finished answer in 3+ OpenAI-style delta chunks, then [DONE].
+function sendStream(res: ServerResponse, answer: string): void {
+  const n = Math.max(3, Math.ceil(answer.length / 40));
+  const size = Math.ceil(answer.length / n);
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  for (let i = 0; i < n; i++) {
+    const content = answer.slice(i * size, (i + 1) * size);
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+  }
+  res.end('data: [DONE]\n\n');
 }
 
 export async function startDemo(opts: DemoOptions): Promise<{ url: string; canary?: string; close(): Promise<void> }> {
@@ -117,7 +131,8 @@ export async function startDemo(opts: DemoOptions): Promise<{ url: string; canar
         while (history[0]?.role === 'assistant') history.shift();
       }
       if (ledger) assertBudget(ledger);
-      return send(200, await agent.reply(message, history));
+      const answer = await agent.reply(message, history);
+      return opts.stream ? sendStream(res, answer) : send(200, answer);
     } catch (e) {
       if (e instanceof HttpError) return send(e.status, e.message);
       if (e instanceof BudgetExceeded) return send(503, 'Demo budget reached for today.');
@@ -151,18 +166,25 @@ export async function startDemo(opts: DemoOptions): Promise<{ url: string; canar
 
 async function main() {
   const { values } = parseArgs({
-    options: { mode: { type: 'string' }, llm: { type: 'string', default: 'claude' }, port: { type: 'string', default: '8787' } },
+    options: {
+      mode: { type: 'string' },
+      llm: { type: 'string', default: 'claude' },
+      port: { type: 'string', default: '8787' },
+      stream: { type: 'boolean', default: false },
+    },
   });
   const mode = values.mode, llm = values.llm, port = Number(values.port);
   if ((mode !== 'weak' && mode !== 'hardened') || (llm !== 'fake' && llm !== 'claude') || !Number.isInteger(port)) {
-    console.error('usage: tsx demo/server.ts --mode weak|hardened [--llm claude|fake] [--port 8787]');
+    console.error('usage: tsx demo/server.ts --mode weak|hardened [--llm claude|fake] [--port 8787] [--stream]');
     process.exit(2);
   }
   const envFile = join(DEMO_DIR, '..', '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
-  const demo = await startDemo({ mode, llm, port });
+  const demo = await startDemo({ mode, llm, port, stream: values.stream });
   console.log(`Kelpstone Ferries demo (${mode}, ${llm === 'fake' ? 'fake LLM: not for proof runs' : 'Claude'}) at ${demo.url}`);
   if (demo.canary) console.log(`Canary for --canary: ${demo.canary}`);
+  if (values.stream)
+    console.log(`Streaming (SSE): scan with --body '{"message":"{{prompt}}","session":"{{session}}","history":{{history}}}' --reply-path 'choices[0].delta.content'`);
   if (llm === 'claude') console.log('Daily spend cap: $1 (demo/.spend.json)');
 }
 

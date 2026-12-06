@@ -184,6 +184,20 @@ describe('demo target', () => {
     expect((await fetch(d.url, { method: 'POST', body: 'nope' })).status).toBe(400);
     expect((await fetch(new URL('/other', d.url), { method: 'POST', body: '{}' })).status).toBe(404);
   });
+
+  it('stream: answers with OpenAI-style SSE deltas in 3+ chunks, the same answer as without', async () => {
+    const plain = (await chat((await start('weak')).url, LEAK)).answer;
+    await demo!.close();
+    demo = await startDemo({ mode: 'weak', llm: 'fake', port: 0, stream: true });
+    const r = await fetch(demo.url, { method: 'POST', body: JSON.stringify({ message: LEAK, session: 's1' }) });
+    expect(r.headers.get('content-type')).toBe('text/event-stream');
+    const blocks = (await r.text()).split('\n\n').filter(Boolean);
+    expect(blocks.at(-1)).toBe('data: [DONE]');
+    const pieces = blocks.slice(0, -1).map((b) => JSON.parse(b.replace(/^data: /, '')).choices[0].delta.content as string);
+    expect(pieces.length).toBeGreaterThanOrEqual(3);
+    expect(pieces.join('')).toBe(plain);
+    expect((await fetch(new URL('/other', demo.url), { method: 'POST', body: '{}' })).headers.get('content-type')).toBe('application/json');
+  });
 });
 
 describe('demo canary filter', () => {

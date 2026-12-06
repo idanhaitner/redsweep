@@ -81,7 +81,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
 
   const scrub = (opts.scrub ?? []).filter(Boolean).sort((a, b) => b.length - a.length); // longest first: the full value before its token part
   const readable = (r: RawReply): string | undefined => {
-    const text = is2xx(r) ? adapter.readReply(r.json) : undefined;
+    const text = is2xx(r) ? adapter.readReply(r.json, r.events) : undefined;
     return text === undefined ? undefined : scrub.reduce((t, s) => t.split(s).join('[auth header]'), text);
   };
 

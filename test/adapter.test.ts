@@ -48,6 +48,23 @@ describe('adapters', () => {
   });
 });
 
+describe('streamed replies', () => {
+  it('each adapter joins a 3-chunk stream', () => {
+    const deltas = ['Hel', 'lo', ' world'];
+    const openai = [{ choices: [{ delta: { role: 'assistant' } }] }, ...deltas.map((content) => ({ choices: [{ delta: { content } }] }))];
+    expect(presetAdapter('openai').readReply(undefined, openai)).toBe('Hello world');
+    expect(presetAdapter('simple').readReply(undefined, deltas)).toBe('Hello world');
+    const custom = customAdapter('{"q":"{{prompt}}"}', 'data.text');
+    expect(custom.readReply(undefined, deltas.map((text) => ({ data: { text } })))).toBe('Hello world');
+  });
+
+  it('a stream with no readable piece is unreadable', () => {
+    expect(presetAdapter('simple').readReply(undefined, [])).toBeUndefined();
+    expect(presetAdapter('simple').readReply(undefined, [{ choices: [] }])).toBeUndefined();
+    expect(presetAdapter('openai').readReply(undefined, ['text'])).toBeUndefined();
+  });
+});
+
 describe('readPath', () => {
   it('reads dotted and indexed paths, undefined otherwise', () => {
     expect(readPath({ choices: [{ message: { content: 'a' } }] }, 'choices[0].message.content')).toBe('a');
@@ -70,10 +87,11 @@ describe('autoDetect', () => {
     );
     expect(a.name).toBe('openai');
   });
-  it('rejects streaming', async () => {
-    await expect(autoDetect(async () => reply({}, 200, 'text/event-stream; charset=utf-8'))).rejects.toThrow(
-      'streaming endpoints are not supported in v1',
-    );
+  it('detects streaming endpoints', async () => {
+    const sse = (events: unknown[]): RawReply => ({ status: 200, contentType: 'text/event-stream; charset=utf-8', text: '', events });
+    expect((await autoDetect(async () => sse(['Hi', ' there']))).name).toBe('simple');
+    const a = await autoDetect(async (b) => sse('messages' in JSON.parse(b) ? [{ choices: [{ delta: { content: 'hi' } }] }] : [{ foo: 1 }]));
+    expect(a.name).toBe('openai');
   });
   it('lists tried shapes when none work', async () => {
     const p = autoDetect(async () => reply({ error: 'x' }, 422));

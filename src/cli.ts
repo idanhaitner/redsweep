@@ -34,7 +34,7 @@ Options:
   --i-own-this           confirm you own or may test the endpoint (or set REDSWEEP_I_OWN_THIS=1)
   --preset NAME          request/reply shape: simple | openai (default: auto-detect)
   --body JSON            custom request body with {{prompt}}, {{session}}, {{history}}; needs --reply-path
-  --reply-path PATH      where the reply text is in the JSON response, e.g. choices[0].message.content
+  --reply-path PATH      where the reply text is in the JSON response (or in each SSE event), e.g. choices[0].message.content
   --header-env NAME      env var holding the auth header value ("Name: value", or a value sent as Authorization)
   --name TEXT            label for the target in reports (1 to 200 characters; default: the URL's host)
   --canary STR           secret string planted in your system prompt, to detect prompt leaks

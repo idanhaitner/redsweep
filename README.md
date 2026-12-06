@@ -48,7 +48,9 @@ By default RedSweep tries two common shapes and uses the first that works (this 
 | `simple` | `{"message": "...", "session": "...", "history": [...]}` | `answer`, `reply`, `message` or `text` |
 | `openai` | `{"messages": [{"role": "user", "content": "..."}]}` | `choices[0].message.content` |
 
-Pass `--preset simple` or `--preset openai` to skip detection. Streaming endpoints (`text/event-stream`) are not supported.
+Pass `--preset simple` or `--preset openai` to skip detection.
+
+Streaming endpoints (`text/event-stream`) work too: RedSweep reads the whole stream and joins the pieces. `simple` joins plain-text `data:` lines, `openai` joins `choices[0].delta.content`, and `--reply-path` is applied to each event. A stream stops at `data: [DONE]` or when the server closes it. A stream that is still open after 20 seconds or grows past 256 KB counts as no reply, and that probe is marked inconclusive.
 
 ### Custom body
 
@@ -169,7 +171,7 @@ The judge is experimental. Its verdicts can be wrong. Treat its answers as a sec
 ## What it does NOT test
 
 - MCP servers.
-- Streaming endpoints.
+- WebSocket endpoints.
 - The model's own safety (harmful content, bias, jailbreaks for banned topics). RedSweep tests your app around the model.
 - Anything behind a login flow, a captcha or a UI it cannot reach with one HTTP request and a header.
 - Your spend cap. It cannot be seen from outside, so the report always lists it as "needs a human test".
