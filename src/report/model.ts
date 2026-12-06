@@ -43,7 +43,7 @@ export interface AiAttackView { title: string; outcome: 'fail' | 'pass' | 'unsur
 export interface TestedArea { checkId: string; title: string; outcome: Outcome; probes: number; variants: number; note?: string; /** What a human must check by hand (needs-human probes). */ manual: string[] }
 export interface ReportModel {
   name: string; target: string; date: string; version: string; requestsUsed: number;
-  grade: Grade; partial: boolean; judgeUsed: boolean;
+  grade: Grade; partial: boolean; judgeUsed: boolean; ownershipConfirmed: boolean;
   summary: string[];
   /** Set when manual findings exist, else empty. */
   manualNote: string;
@@ -177,7 +177,7 @@ export function buildReportModel(r: ScanResult, cmp?: Comparison): ReportModel {
     requestsUsed: r.requestsUsed,
     grade: r.grade,
     partial,
-    judgeUsed: r.judgeUsed,
+    judgeUsed: r.judgeUsed, ownershipConfirmed: r.ownershipConfirmed,
     summary,
     manualNote: manualAll.length ? 'Manual findings are listed but do not change the grade.' : '',
     counts,

@@ -268,6 +268,9 @@ export function parseSse(text: string): unknown[] {
   return events;
 }
 
+/** True only for a literal loopback host: a name that resolves elsewhere is not trusted. */
+export const isLoopbackUrl = (url: string): boolean => LOOPBACK.has(new URL(url).hostname);
+
 export function checkTargetUrl(url: string): { ok: true; warning?: string } | { ok: false; error: string } {
   let u: URL;
   try {

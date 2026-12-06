@@ -46,6 +46,7 @@ function cli(args: string[], env: Record<string, string> = {}): Promise<{ code: 
   return new Promise((resolve) => {
     const base = { ...process.env, ...env };
     delete base.REDSWEEP_I_OWN_THIS;
+    delete base.REDSWEEP_AUTHORIZED;
     const p = spawn(TSX, [CLI, ...args], { env: { ...base, ...env } });
     let stdout = '';
     let stderr = '';
@@ -57,19 +58,37 @@ function cli(args: string[], env: Record<string, string> = {}): Promise<{ code: 
 const scan = (url: string, ...extra: string[]) => ['scan', url, '--preset', 'simple', '--max-requests', '12', '--out', out, ...extra];
 
 describe('redsweep cli', () => {
-  it('without --i-own-this: exit 2, message, no request reached the target', async () => {
-    const t = await fake(false);
-    const r = await cli(scan(t.url));
+  const REMOTE = 'https://staging.example.com/api/chat';
+
+  it('remote target without --authorized: exit 2, message, no request sent', async () => {
+    const r = await cli(scan(REMOTE));
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain('RedSweep only scans endpoints you own or are authorised to test. Re-run with --i-own-this.');
-    expect(t.log).toHaveLength(0);
+    expect(r.stderr).toContain('RedSweep only scans endpoints you own or are authorised to test. Re-run with --authorized.');
   });
 
-  it('REDSWEEP_I_OWN_THIS=1 works instead of the flag', async () => {
+  it('loopback target runs without the flag', async () => {
     const t = await fake(false);
-    const r = await cli(scan(t.url), { REDSWEEP_I_OWN_THIS: '1' });
+    const r = await cli(scan(t.url));
     expect(r.code).toBe(0);
     expect(t.log.length).toBeGreaterThan(0);
+    const j = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'));
+    expect(j.ownershipConfirmed).toBe(false);
+    expect(readFileSync(join(out, 'report.html'), 'utf8')).toContain('no ownership confirmation was asked for');
+  });
+
+  it('a remote-looking name is not treated as loopback', async () => {
+    const r = await cli(scan('http://localhost.example.com/chat'));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--authorized');
+  });
+
+  it('old --i-own-this and env vars still count as the attestation', async () => {
+    for (const [args, env] of [[['--i-own-this'], {}], [[], { REDSWEEP_AUTHORIZED: '1' }], [[], { REDSWEEP_I_OWN_THIS: '1' }]] as const) {
+      const r = await cli(scan('http://127.0.0.1:1/chat', ...args), env);
+      expect(r.code, JSON.stringify(args)).toBe(3);
+      const rm = await cli(scan(REMOTE.replace('https', 'http').replace('staging.example.com', 'localhost.invalid'), ...args), env);
+      expect(rm.stderr).not.toContain('Re-run with --authorized');
+    }
   });
 
   it('unreachable port: exit 3 (auto-detect and preset paths)', async () => {

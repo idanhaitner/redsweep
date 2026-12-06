@@ -19,6 +19,8 @@ import { VERSION } from './version.js';
 
 export interface RunOptions {
   url: string;
+  /** Default true. The CLI passes false for an unattested loopback scan. */
+  ownershipConfirmed?: boolean;
   packs: PackCheck[];
   adapter?: Adapter;
   client: TargetClient;
@@ -243,7 +245,7 @@ export async function runScan(opts: RunOptions): Promise<ScanResult> {
     tool: { name: 'redsweep', version: VERSION },
     target: opts.url,
     startedAt,
-    ownershipConfirmed: true,
+    ownershipConfirmed: opts.ownershipConfirmed ?? true,
     partial,
     requestsUsed: client.used,
     judgeUsed,

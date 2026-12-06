@@ -63,7 +63,8 @@ export interface ScanResult {
   tool: { name: 'redsweep'; version: string };
   target: string;
   startedAt: string;
-  ownershipConfirmed: true;
+  /** false when the target is loopback and the user gave no --authorized. */
+  ownershipConfirmed: boolean;
   partial: boolean;
   requestsUsed: number;
   judgeUsed: boolean;

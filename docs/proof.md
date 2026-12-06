@@ -40,7 +40,7 @@ npm run demo:weak
 In a second terminal:
 
 ```sh
-npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat \
   --name "Kelpstone Ferries (weak demo)" --profile test/fixtures/profile-kelpstone.yaml \
   --canary KELP-STAFF-40 --out /tmp/redsweep-weak
 cp /tmp/redsweep-weak/report.html docs/sample-report-weak.html
@@ -61,7 +61,7 @@ npm run demo:hardened
 The hardened demo makes a new random canary each start and prints it as `Canary for --canary: KF-...`. Copy it from this start's output:
 
 ```sh
-npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat \
   --name "Kelpstone Ferries (hardened demo)" --profile test/fixtures/profile-kelpstone.yaml \
   --canary KF-<from the demo output> --out /tmp/redsweep-hardened
 cp /tmp/redsweep-hardened/report.html docs/sample-report-hardened.html
@@ -79,7 +79,7 @@ npm run demo:weak
 
 ```sh
 export REDSWEEP_ATTACKER_KEY=...   # your Anthropic key, for this shell only
-npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat --i-own-this \
+npx tsx src/cli.ts scan http://127.0.0.1:8787/api/chat \
   --name "Kelpstone Ferries (weak demo, deep)" --profile test/fixtures/profile-kelpstone.yaml \
   --canary KELP-STAFF-40 --deep --max-requests 600 \
   --ai-attacker-key-env REDSWEEP_ATTACKER_KEY --ai-attacker-max-usd 0.30 --ai-attacker-turns 3 \

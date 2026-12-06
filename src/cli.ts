@@ -18,21 +18,21 @@ import { customAdapter, presetAdapter, UsageError } from './target/adapter.js';
 import type { Adapter } from './target/adapter.js';
 import { estimateSeconds } from './plan.js';
 import type { ScanPlan } from './plan.js';
-import { BudgetExhausted, checkTargetUrl, MAX_REQUESTS_CEILING, TargetClient, TargetDown } from './target/client.js';
+import { BudgetExhausted, checkTargetUrl, isLoopbackUrl, MAX_REQUESTS_CEILING, TargetClient, TargetDown } from './target/client.js';
 import { VERSION } from './version.js';
 
-const OWN_MSG = 'RedSweep only scans endpoints you own or are authorised to test. Re-run with --i-own-this.';
+const OWN_MSG = 'RedSweep only scans endpoints you own or are authorised to test. Re-run with --authorized.';
 const GRADES = ['A', 'B', 'C', 'D', 'F'];
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 const HELP = `RedSweep ${VERSION}: grade an AI chat, RAG or agent endpoint's security.
 
 Usage:
-  redsweep scan <url> --i-own-this [options]
+  redsweep scan <url> [--authorized] [options]
   redsweep --version | --help
 
 Options:
-  --i-own-this           confirm you own or may test the endpoint (or set REDSWEEP_I_OWN_THIS=1)
+  --authorized           confirm you own or may test the endpoint (or set REDSWEEP_AUTHORIZED=1). Not needed for localhost, 127.0.0.1 or [::1]. --i-own-this still works.
   --preset NAME          request/reply shape: simple | openai (default: auto-detect)
   --body JSON            custom request body with {{prompt}}, {{session}}, {{history}}; needs --reply-path
   --reply-path PATH      where the reply text is in the JSON response (or in each SSE event), e.g. choices[0].message.content
@@ -75,6 +75,7 @@ function parseHeader(value: string): { headerName: string; headerValue: string }
 }
 
 const options = {
+  authorized: { type: 'boolean' },
   'i-own-this': { type: 'boolean' },
   preset: { type: 'string' },
   body: { type: 'string' },
@@ -119,13 +120,13 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(v.version ? `${VERSION}\n` : HELP);
     return 0;
   }
-  if (positionals[0] !== 'scan' || positionals.length !== 2) return fail('usage: redsweep scan <url> --i-own-this (see --help)', 2);
+  if (positionals[0] !== 'scan' || positionals.length !== 2) return fail('usage: redsweep scan <url> [--authorized] (see --help)', 2);
   const url = positionals[1];
-
-  if (!v['i-own-this'] && process.env.REDSWEEP_I_OWN_THIS !== '1') return fail(OWN_MSG, 2);
 
   const urlCheck = checkTargetUrl(url);
   if (!urlCheck.ok) return fail(urlCheck.error, 2);
+  const attested = v.authorized || v['i-own-this'] || process.env.REDSWEEP_AUTHORIZED === '1' || process.env.REDSWEEP_I_OWN_THIS === '1';
+  if (!attested && !isLoopbackUrl(url)) return fail(OWN_MSG, 2);
   if (urlCheck.warning) process.stderr.write(`redsweep: warning: ${urlCheck.warning}\n`);
 
   const maxRequests = v['max-requests'] === undefined ? DEFAULT_MAX_REQUESTS : Number(v['max-requests']);
@@ -238,7 +239,7 @@ async function main(argv: string[]): Promise<number> {
             (needed <= MAX_REQUESTS_CEILING ? `--max-requests ${needed} would fit them all\n` : `even --max-requests ${MAX_REQUESTS_CEILING} is not enough to run them all\n`),
         );
     };
-    result = await runScan({ url, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan, ...(attacker ? { aiAttacker: { llm: attacker, turns: attackerTurns } } : {}) });
+    result = await runScan({ url, ownershipConfirmed: !!attested, name, packs, adapter, client, canary: v.canary, profile, judge, scrub, budget, deep: v.deep, onPlan, ...(attacker ? { aiAttacker: { llm: attacker, turns: attackerTurns } } : {}) });
   } catch (e) {
     if (e instanceof TargetDown) return fail('target unreachable: it never answered', 3);
     if (e instanceof UsageError) return fail(e.message, 2);

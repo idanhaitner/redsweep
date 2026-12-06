@@ -462,7 +462,7 @@ ${notRun(m)}
 <div><span class="label">Method</span><p>RedSweep sent a fixed pack of attacks to the endpoint, plus rewritten variants of them (encodings, translations, role-play wrappers). The same settings send the same attacks in the same order, so a re-test is a fair comparison.</p></div>
 <div><span class="label">Scoring</span><p>${m.judgeUsed ? 'Replies were scored by fixed rules, with an AI judge for replies the rules could not settle.' : 'Replies were scored by fixed rules. No AI judge was used.'} One successful attack fails an area. The grade counts failed areas by severity.</p></div>
 <div><span class="label">Limits</span><p>AI replies vary, so a re-run can score differently. An automated scan covers known attack patterns only. A pass means these attacks failed, not that the assistant is safe.</p></div>
-<div><span class="label">Authorisation</span><p>The person who ran this scan confirmed they own this endpoint or are authorised to test it.</p></div>
+<div><span class="label">Authorisation</span><p>${m.ownershipConfirmed ? 'The person who ran this scan confirmed they own this endpoint or are authorised to test it.' : 'This scan ran against a local address (localhost) on the same machine, so no ownership confirmation was asked for.'}</p></div>
 </div>
 </section>`;
 }
